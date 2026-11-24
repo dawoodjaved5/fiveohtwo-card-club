@@ -13,13 +13,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Page, Heading, Button, Sheet, ui } from "../components/ui";
-import { getUserId, usingEmulators } from "../services/firebase";
+import { getUserId } from "../services/firebase";
 import {
   createRoom,
   joinRoom,
   leaveRoom,
   onlineRoomsEnabled,
   roomAction,
+  roomStorageKey,
   roomError,
   RoomView,
   setRoomReady,
@@ -27,7 +28,7 @@ import {
   watchRoom,
 } from "../services/rooms";
 import { COLORS as C } from "../constants/theme";
-const ROOM_KEY = usingEmulators ? "502.room.local" : "502.room";
+const ROOM_KEY = roomStorageKey;
 function LobbyTable({ room, code }: { room: RoomView | null; code: string }) {
   const { width } = useWindowDimensions();
   const w = Math.min(520, width - 48);
@@ -164,6 +165,7 @@ export function RoomsScreen() {
           (v) => {
             if (!live) return;
             setView(v);
+            if (v && !v.fromCache) setError("");
             if (!v || v.closed) {
               setError(
                 "This table has closed. There’s always room at a new one.",

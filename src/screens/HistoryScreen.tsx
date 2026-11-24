@@ -1,3 +1,4 @@
+import { syncRoomHistory } from "../services/rooms";
 import React, { useCallback, useState } from "react";
 import { Text, View, ActivityIndicator } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -15,6 +16,10 @@ export function HistoryScreen() {
     setError("");
     try {
       setHistory(await fetchMatchHistory());
+      // Recover receipts from matches that finished while this device was away.
+      void syncRoomHistory()
+        .then(async () => setHistory(await fetchMatchHistory()))
+        .catch(() => {});
     } catch {
       setError("Could not read saved results. Please try again.");
     } finally {

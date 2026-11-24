@@ -49,12 +49,12 @@ Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. 
 | `src/services/auth.ts` | Browser Firebase auth persistence. |
 | `src/services/auth.native.ts` | Native-specific Firebase auth persistence through AsyncStorage. Metro selects this file on iOS/Android. |
 | `src/services/firebase.ts` | Configuration, anonymous identity, serialized device writes, idempotent cloud saves, bounded network waits and retry/merge logic. |
-| `src/services/rooms.ts` | Typed callable-function requests and subscription to the signed-in player’s personalized room view. |
-| `functions/index.ts` | Trusted room server: authenticated membership, private hands, version-checked transactions, host-only deals, forfeits and per-user result writes. Shares the pure game engine. |
+| `src/services/rooms.ts` | Authenticated Cloudflare HTTP actions and reconnecting personalized WebSocket updates. |
+| `worker/src/index.ts` | Trusted Cloudflare room server: authenticated membership, private hands, serialized version-checked actions, host-only deals, forfeits and per-user result receipts. Shares the pure game engine. |
 | `functions/package.json` / lock / `tsconfig.json` | Separate Node server dependencies and build output. App libraries never bundle the Admin SDK. |
 | `firebase.json` / `firestore.rules` | Backend deployment/emulator settings and access control. Clients cannot read the authoritative full room or write room snapshots. |
 | `scripts/create-brand.py` | Reproduces original launcher artwork with geometric cards and type using Pillow. |
-| `scripts/check-firebase.cjs` / `scripts/start-local-rooms.cjs` | Live Firebase auth/privacy verification and emulator-only browser launch. |
+| `scripts/check-firebase.cjs` / `scripts/start-local-rooms.cjs` | Live Firebase auth/privacy verification and local Cloudflare browser launch. |
 | `scripts/test-engine.cjs` | Edge cases plus reproducible full-match simulations; checks 52-card conservation and turn/score behavior. |
 | `scripts/test-rooms.cjs` | Disposable emulator tests of actual authenticated callable requests, private views, rules, concurrency and cloud results. |
 | `assets/celebration.json` | Lottie animation played at match completion. Explain its integration and show `lottie-react-native` in `package.json`. |
@@ -76,7 +76,7 @@ Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. 
 
 AsyncStorage provides device persistence, including when offline. Firebase Firestore supplies the bonus cloud history. A completed match ID is also its document ID, so retries overwrite the same result instead of duplicating it. Device read/modify/write operations are serialized to avoid losing a result. Cloud failures never become a fake success indicator.
 
-Firebase configuration alone is not a backend deployment. Online rooms require the functions and rules to be deployed and tested with two independent users. Anonymous identity is device-local; this project has no email login/recovery.
+Firebase configuration alone is not a backend deployment. Online rooms require the Cloudflare Worker to be deployed and tested with two independent users. See CLOUDFLARE_SETUP.md. Anonymous identity is device-local; this project has no email login/recovery.
 
 ## Explain server authority and limits
 
@@ -100,3 +100,13 @@ Private-room limitations to mention if asked: no automatic timeout/forfeit for d
 `cardTravels(before, after)` compares confirmed state snapshots. A changed discard animates a play from its actor's seat (or your hand) to the pile. Increased hand counts animate draws from the deck to that seat. A fresh round deals seven cards around the table. Draw flight data carries card IDs, never an opponent's hidden card face. Loading a saved mid-round table does not pretend to deal a new round.
 
 `TableScene` calculates the same anchors for seats and travel, then uses native-driver transforms and opacity on iOS/Android and explicitly chooses the JavaScript driver on web. While a flight is visible, local input and bot scheduling pause; the engine's confirmed state remains authoritative. Reduce Motion removes the large travel animation. Hand sorting stays stable by suit/rank rather than rearranging every time a new card becomes playable.
+
+Cloudflare verifies Firebase ID tokens, serializes room moves, stores state before broadcasting, and masks opponents’ hands. Hibernating WebSockets avoid an always-running server. PlayerInbox stores private result receipts; the app imports them into Firebase history on the next scorebook visit. The backend never embeds a Firebase service-account credential.
+
+| New file | Purpose |
+| --- | --- |
+| `worker/wrangler.jsonc` | Free SQLite bindings, migration, Firebase project ID, isolated test environment. |
+| `worker/package.json` / `package-lock.json` / `tsconfig.json` | Separate Worker dependencies and TypeScript configuration. |
+| `scripts/test-cloudflare-rooms.cjs` | Local two-player protocol, privacy, match completion, concurrency and lifecycle tests. |
+| `scripts/check-cloudflare.cjs` | Live deployment and Firestore smoke test in separate diagnostic accounts. |
+| `CLOUDFLARE_SETUP.md` | Hosting, deployment, local development, limitations and test commands. |

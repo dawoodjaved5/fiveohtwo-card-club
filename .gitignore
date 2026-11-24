@@ -50,3 +50,7 @@ tmp/
 firebase-export-*/
 
 /output/
+worker/.wrangler/
+worker/node_modules/
+worker/.dev.vars
+worker/.dev.vars.*

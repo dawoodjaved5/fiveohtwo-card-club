@@ -1,0 +1,23 @@
+{
+  "name": "fiveohtwo-room-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
+    "dev:test": "wrangler dev --env test --ip 127.0.0.1 --port 8788 --persist-to .wrangler/test-state --inspector-port 9235",
+    "deploy": "wrangler deploy --env=\"\"",
+    "typecheck": "tsc --noEmit",
+    "check:account": "wrangler whoami"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261124.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.167.0"
+  }
+}

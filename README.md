@@ -23,7 +23,7 @@ Scan the QR code using a compatible Expo Go on iOS or Android. `npm start` expli
 - Scoreboard, move log, card-effect hints, reduced-motion support and Lottie victory animation.
 - Automatic solo-table resume and completed-match history persisted on the device.
 - Verified live Firebase history sync. Private rooms include readiness, automatic entry, reconnect views, host transfer and host-controlled rematches.
-- Room backend tested locally; live rooms remain disabled by owner choice until Blaze/deployment. See the two-terminal emulator demo in `FIREBASE_SETUP.md`.
+- Cloudflare Workers + SQLite Durable Objects host authoritative rooms on the Free plan. See `CLOUDFLARE_SETUP.md`; Firebase Blaze is not required.
 
 Reference: [official 502 rules](https://502-game.vercel.app/rules), checked November 24, 2026. Notable corrections from the original project: no reverse 10, no multiple-card drops, no play-after-draw, and the match continues until one player remains rather than ending at the first elimination.
 
@@ -33,18 +33,20 @@ Reference: [official 502 rules](https://502-game.vercel.app/rules), checked Nove
 npm run lint
 npm run typecheck
 npm test
-npm --prefix functions ci
-npm --prefix functions run build
+npm --prefix worker ci
+npm run rooms:typecheck
+# Start the two local test servers described in CLOUDFLARE_SETUP.md, then:
 npm run test:rooms
 npx expo-doctor
 npx expo export --platform all
 ```
 
-The pure-engine suite includes fixed edge cases and 500 deterministic complete matches, checking all 52 cards remain unique and accounted for after every action. The room integration suite uses Firebase emulators; it is separate from the dependency-free engine suite.
+The pure-engine suite includes fixed edge cases and 500 deterministic complete matches, checking all 52 cards remain unique and accounted for after every action. The room integration suite uses local Wrangler and the Firebase Auth emulator; it is separate from the dependency-free engine suite.
 
 ## Cloud and submission
 
-- [FIREBASE_SETUP.md](FIREBASE_SETUP.md): environment values, authentication, rules, server deployment and verification.
+- [FIREBASE_SETUP.md](FIREBASE_SETUP.md): Firebase history, authentication and rules.
+- [CLOUDFLARE_SETUP.md](CLOUDFLARE_SETUP.md): free room deployment, local development and multiplayer tests.
 - [VIVA_GUIDE.md](VIVA_GUIDE.md): file map and code walkthrough.
 - [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md): evidence, build commands and demo sequence.
 - `eas.json`: development, preview APK and production build profiles. EAS account/project setup and a device test are still required before distributing a build.
@@ -53,4 +55,4 @@ Do not claim a deployed Firebase bonus until the cloud save has been demonstrate
 
 ## Source layout
 
-`src/game/` contains platform-independent rules and state transitions. `src/screens/` composes the mobile experience. `src/components/` contains reusable controls/cards. `src/services/` handles persistence, Firebase and room communication. `functions/` runs the authoritative room server using the same engine. Secrets and generated native folders are excluded from Git.
+`src/game/` contains platform-independent rules and state transitions. `src/screens/` composes the mobile experience. `src/components/` contains reusable controls/cards. `src/services/` handles persistence, Firebase and room communication. `worker/` runs the authoritative Cloudflare room server using the same engine. `functions/` retains the earlier Firebase prototype for reference. Secrets and generated native folders are excluded from Git.

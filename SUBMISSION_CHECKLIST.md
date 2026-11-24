@@ -6,7 +6,7 @@ Presentation dates supplied by the instructor: **December 1 and December 3, 2026
 
 - [ ] Run on your actual Android/iOS device using the same build you will bring to class. Keep a charged device and working offline solo mode.
 - [ ] Connect Firebase using `FIREBASE_SETUP.md`, finish a match, inspect its Firestore document, and demonstrate the history screen. Only then mark bonus implemented YES.
-- [ ] If demonstrating online rooms, deploy the functions and test with two independent devices/accounts. Check reconnect, stale moves, penalties and a completed result.
+- [ ] If demonstrating online rooms, deploy the Cloudflare Worker and test with two independent devices/accounts. Check reconnect, stale moves, penalties and a completed result.
 - [ ] Submit the complete source and a GitHub URL to GCR. If the repo is private, give the instructor access or make it public after reviewing the contents.
 - [ ] Include screenshots and a screen recording from the actual native build. Browser-preview captures in `submission/` are supplemental UI evidence, not a native-device test.
 - [ ] Print the original supplied evaluation rubric. Fill names, registration numbers, selected game (**502**), GitHub submission YES/NO and honest self-assessment scores. Leave instructor marks/signature/comments blank. The rubric is 100 base marks plus 10 bonus.
@@ -40,4 +40,4 @@ Actual native screenshots, device recordings, live cloud verification and print/
 
 ## Updated local multiplayer demo
 
-The owner chose to keep production rooms disabled because Cloud Functions requires Blaze. Run `npm run rooms:emulators` and `npm run web:rooms` in separate terminals for the verified local-room demonstration. Use `localhost:8085` and `127.0.0.1:8085` as independent users. Do not call this an internet-hosted multiplayer deployment. Production Firebase score history was independently verified and does not require the room deployment.
+Rooms now use Cloudflare Workers Free and SQLite-backed Durable Objects. Follow `CLOUDFLARE_SETUP.md`, configure the deployed URL, and demonstrate two independent devices. Firebase Spark still provides the score-history bonus without a Blaze upgrade.

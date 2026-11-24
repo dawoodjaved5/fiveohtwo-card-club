@@ -78,7 +78,10 @@ export function GameScreen() {
             (view) => {
               if (!live) return;
               setRoom(view);
-              if (view?.state) setState(view.state);
+              if (view?.state) {
+                setState(view.state);
+                if (!view.fromCache) setError("");
+              }
               if (!view || view.closed)
                 setError(
                   "This room has closed. Return to the lounge to play again.",
@@ -166,8 +169,7 @@ export function GameScreen() {
     const standings = getPlayerStandings(state.players);
     const winner = standings[0];
     triggerRoundOverHaptic(winner.id === uid);
-    // Online matches are recorded by the room server for every participant.
-    if (params.room) return;
+    // Save locally first; Cloudflare also keeps receipts for absent online players.
     void saveMatchToFirebase({
       id: state.id,
       date: state.completedAt ?? new Date().toISOString(),
@@ -269,19 +271,24 @@ export function GameScreen() {
       ? "Reconnecting… Your hand is safe."
       : motion
         ? "Cards on the table…"
-        : me.eliminated
-          ? "You’re out this match. Stay to watch the final showdown."
-          : myTurn
-            ? state.penalty === "two"
-              ? `Stack a 2 or draw ${state.pendingDrawCount}.`
-              : state.penalty === "ace"
-                ? "Pass with an Ace or draw 5."
-                : state.penalty === "skip"
-                  ? "Answer with an 8 or accept the skip."
-                  : playable
-                    ? "Your move. Pick a highlighted card."
-                    : "No match? Draw one to end your turn."
-            : `${state.players[state.currentPlayerIndex].name} ${params.room ? "is choosing a move" : "is thinking"}…`;
+        : params.room &&
+            room?.members.find(
+              (m) => m.id === state.players[state.currentPlayerIndex].id,
+            )?.connected === false
+          ? `${state.players[state.currentPlayerIndex].name} is reconnecting. Their seat is held.`
+          : me.eliminated
+            ? "You’re out this match. Stay to watch the final showdown."
+            : myTurn
+              ? state.penalty === "two"
+                ? `Stack a 2 or draw ${state.pendingDrawCount}.`
+                : state.penalty === "ace"
+                  ? "Pass with an Ace or draw 5."
+                  : state.penalty === "skip"
+                    ? "Answer with an 8 or accept the skip."
+                    : playable
+                      ? "Your move. Pick a highlighted card."
+                      : "No match? Draw one to end your turn."
+              : `${state.players[state.currentPlayerIndex].name} ${params.room ? "is choosing a move" : "is thinking"}…`;
   const play = () => {
     if (!selected || !myTurn || !legal(selected)) return;
     if (selected.rank === "J") setPickSuit(true);
@@ -608,9 +615,7 @@ export function GameScreen() {
           ) : (
             <>
               <Text style={[ui.body, { fontSize: 12 }]}>
-                {params.room
-                  ? "Result saved to your cloud scorebook."
-                  : saveStatus || "Saving your result…"}
+                {saveStatus || "Saving your result…"}
               </Text>
               {(!params.room || room?.hostId === uid) && (
                 <Button

@@ -29,7 +29,7 @@ Auth, Firestore and Functions emulators, disposable project `demo-fiveohtwo`. Pa
 - Server-driven legal actions complete a match and save results for both participants.
 - Guest forfeit and host room closure.
 
-This verifies the implementation locally. **Production Firebase auth/history is now configured and verified. Room functions remain undeployed: Firebase requires Blaze, and the owner chose local-only room testing.**
+This verifies the implementation locally. **Production Firebase auth/history is verified. The current Cloudflare room service is deployed and live-tested; it avoids the Functions Blaze requirement.**
 
 ## UI verification
 
@@ -48,7 +48,7 @@ Additional checks for the redesigned table: actual 390 × 844 and 320 × 568 bro
 
 ## Owner verification still required
 
-- Live Firebase auth/history and private access are verified. For live rooms, enable Blaze and deploy the functions only if the owner later chooses that option; current room coverage is emulator-only.
+- Live Firebase auth/history and private access are verified. Rooms now use the deployed Cloudflare service; no Blaze upgrade is required.
 - Install/run on the actual native demo device; verify Lottie, safe areas, Android back navigation, background/resume and offline launch.
 - Capture native screenshots and a screen recording using that build.
 - Complete the rubric’s names, registration numbers and honest self-assessment. Instructor marks remain blank.
@@ -60,10 +60,22 @@ Additional checks for the redesigned table: actual 390 × 844 and 320 × 568 bro
 - Real two-origin local room UI test: create/join, both users ready, automatic game entry, private different hands, synchronized play, Jack declaration, and draws.
 - Expanded emulator suite passed readiness checks, host-only rematches, fresh scores/IDs, host transfer, version conflicts and existing room/game checks.
 - Live project `oh2-32eeb`: anonymous sign-in, own-history read, unrelated-user read rejection, genuine completed bot-match write/readback in a separate anonymous verification account all passed.
-- Room deployment blocked by Spark/Blaze restriction. Owner explicitly chose not to upgrade, so no live online-room claim is made.
+- The earlier Firebase Functions deployment was blocked by Spark/Blaze. This has been superseded by Cloudflare Workers Free with SQLite-backed Durable Objects.
 
 ## Physical iPhone startup follow-up
 
 The owner reported Expo Go “request timed out.” Metro was correctly in Expo Go mode and served SDK 58 manifests plus successful Android/iOS development bundles. An explicitly approved temporary Expo tunnel bypassed the LAN problem. The owner confirmed **the game opens on the physical iPhone** through the new QR code. Full native gameplay coverage remains separate from this startup confirmation.
 
 Launch scripts now force `--go`, with explicit LAN/cache-clear and tunnel commands. Browser animations use the JS driver; iOS/Android retain the native driver. The official tunnel helper is a dev-only dependency with a scoped patched UUID dependency, retaining its v4 API. Dependency installation reported zero known vulnerabilities after that patch. See `EXPO_GO_TROUBLESHOOTING.md`.
+
+## Cloudflare rooms — November 24, 2026
+
+- Deployed `https://fiveohtwo-rooms.fiveohtwo-room-server.workers.dev` with SQLite Durable Objects and Firebase project ID `oh2-32eeb`; no billing upgrade or Firebase Functions deployment.
+- Local integration: rejected absent/invalid tokens and nonmembers, enforced readiness/host permissions/six-seat capacity, masked all other hands and deck, delivered WebSocket snapshots, and accepted exactly one of two simultaneous same-version moves.
+- Played complete 245-turn and 271-turn multiplayer matches through the server using only each player's own visible hand. Verified personalized result receipts, a fresh rematch, host transfer, forfeits and room closure.
+- Live HTTPS smoke test: two isolated diagnostic Firebase identities, Google-signed token verification, create/join/ready/deal, WebSocket subscription, hidden-hand check, authoritative draw, explicit forfeit, personal result retrieval, and Firestore write/read-back. Diagnostic results were stored in their own accounts.
+- App and Worker typechecks, Expo lint, and the 15-check engine suite (500 matches / 87,547 turns) passed. iOS and Android Hermes bundles exported successfully (4.3 MB each).
+- Cloudflare server behavior has been tested through the actual app in two browser origins. Physical two-phone online gameplay still needs the owner's device test. The earlier iPhone Expo Go startup was confirmed by the owner.
+- A disconnected player holds their seat; there is deliberately no automatic timer or bot takeover. Clearing anonymous app data loses that identity. Rooms expire after 24 hours; latest 100 online receipts are retained per user.
+
+Live app evidence is saved in `submission/cloudflare/`: two-player readiness, card play/draw, and state recovery after reload at a phone-sized browser viewport.

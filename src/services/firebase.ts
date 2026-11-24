@@ -66,6 +66,12 @@ export async function getUserId(): Promise<string> {
       });
   return authPromise;
 }
+export async function getRoomAccessToken(
+  forceRefresh = false,
+): Promise<string> {
+  await getUserId();
+  return persistentAuth(firebaseApp!).currentUser!.getIdToken(forceRefresh);
+}
 async function localHistory(): Promise<MatchRecord[]> {
   const raw = await AsyncStorage.getItem(KEY);
   if (!raw) return [];
