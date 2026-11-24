@@ -1,112 +1,153 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getApp, getApps, initializeApp } from "firebase/app";
+import { signInAnonymously } from "firebase/auth";
 import {
-  getFirestore,
   collection,
-  addDoc,
+  doc,
   getDocs,
-  query,
-  orderBy,
-  limit,
-} from 'firebase/firestore';
-import { MatchRecord } from '../types/game';
-
-// Standard Firebase configuration
-// Students can replace these values with their own Firebase project credentials
-const firebaseConfig = {
-  apiKey: "AIzaSyDummyKeyFor502ProjectEvaluationRubrics",
-  authDomain: "smd-502-game.firebaseapp.com",
-  projectId: "smd-502-game",
-  storageBucket: "smd-502-game.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef1234567890"
+  getFirestore,
+  setDoc,
+} from "firebase/firestore";
+import { persistentAuth } from "./auth";
+import { MatchRecord } from "../types/game";
+const config = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
-
-// Initialize Firebase App safely
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-let db: any = null;
-
-try {
-  db = getFirestore(app);
-} catch (err) {
-  console.warn('Firestore initialization fallback:', err);
+export const cloudConfigured = !!(
+  config.apiKey &&
+  config.projectId &&
+  config.appId
+);
+export const firebaseApp = cloudConfigured
+  ? getApps().length
+    ? getApp()
+    : initializeApp(config)
+  : null;
+export const db = firebaseApp ? getFirestore(firebaseApp) : null;
+const KEY = "502.history.v2";
+let authPromise: Promise<string> | null = null;
+export async function getUserId(): Promise<string> {
+  if (!firebaseApp)
+    throw new Error(
+      "Set up Firebase to open online rooms. Solo play is available offline.",
+    );
+  const auth = persistentAuth(firebaseApp);
+  await auth.authStateReady();
+  if (auth.currentUser) return auth.currentUser.uid;
+  if (!authPromise)
+    authPromise = signInAnonymously(auth)
+      .then((r) => r.user.uid)
+      .finally(() => {
+        authPromise = null;
+      });
+  return authPromise;
 }
-
-// In-memory & local fallback storage to ensure app stability even when offline or testing without internet
-let localMatchHistory: MatchRecord[] = [
-  {
-    id: 'sample_match_1',
-    date: new Date(Date.now() - 3600000 * 2).toLocaleDateString() + ' ' + new Date(Date.now() - 3600000 * 2).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    roundsPlayed: 4,
-    winner: { name: 'You (Player)', score: 142 },
-    players: [
-      { name: 'You (Player)', isBot: false, score: 142, rank: 1 },
-      { name: 'Nova Bot', isBot: true, score: 388, rank: 2 },
-      { name: 'Viper 502', isBot: true, score: 512, rank: 3 },
-    ]
-  }
-];
-
-/**
- * Saves a completed match record to Firebase Firestore and local store
- */
-export async function saveMatchToFirebase(match: MatchRecord): Promise<boolean> {
-  // Always update local cache for instant UI feedback
-  localMatchHistory.unshift(match);
-
+async function localHistory(): Promise<MatchRecord[]> {
+  const raw = await AsyncStorage.getItem(KEY);
+  if (!raw) return [];
   try {
-    if (db) {
-      const matchCol = collection(db, 'matches');
-      await addDoc(matchCol, {
-        date: match.date,
-        roundsPlayed: match.roundsPlayed,
-        winner: match.winner,
-        players: match.players,
-        createdAt: new Date().toISOString(),
+    const value = JSON.parse(raw);
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+// Serialize read/modify/write operations so fast completions cannot overwrite records.
+let queue: Promise<unknown> = Promise.resolve();
+function serialized<T>(work: () => Promise<T>): Promise<T> {
+  const next = queue.then(work, work);
+  queue = next.catch(() => {});
+  return next;
+}
+export async function saveMatchToFirebase(
+  match: MatchRecord,
+): Promise<boolean> {
+  await serialized(async () => {
+    const records = await localHistory();
+    const existing = records.find((r) => r.id === match.id);
+    await AsyncStorage.setItem(
+      KEY,
+      JSON.stringify(
+        [
+          { ...match, synced: existing?.synced ?? false },
+          ...records.filter((r) => r.id !== match.id),
+        ].slice(0, 100),
+      ),
+    );
+  });
+  if (!db) return false;
+  const sync = async () => {
+    try {
+      const uid = await getUserId();
+      await setDoc(doc(db!, "users", uid, "matches", match.id), {
+        ...match,
+        synced: true,
+      });
+      await serialized(async () => {
+        const records = await localHistory();
+        await AsyncStorage.setItem(
+          KEY,
+          JSON.stringify(
+            records.map((r) =>
+              r.id === match.id ? { ...r, synced: true } : r,
+            ),
+          ),
+        );
       });
       return true;
+    } catch {
+      return false;
     }
-  } catch (error) {
-    console.warn('Firebase save note (using local cache):', error);
-  }
-  return true;
+  };
+  return bounded(sync(), false);
 }
-
-/**
- * Retrieves match history from Firebase Firestore (with fallback to local history)
- */
 export async function fetchMatchHistory(): Promise<MatchRecord[]> {
-  try {
-    if (db) {
-      const matchCol = collection(db, 'matches');
-      const q = query(matchCol, orderBy('createdAt', 'desc'), limit(20));
-      const querySnapshot = await getDocs(q);
-
-      const remoteMatches: MatchRecord[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        remoteMatches.push({
-          id: doc.id,
-          date: data.date,
-          roundsPlayed: data.roundsPlayed,
-          winner: data.winner,
-          players: data.players,
-        });
-      });
-
-      if (remoteMatches.length > 0) {
-        return remoteMatches;
-      }
+  let records = await localHistory();
+  if (db) {
+    try {
+      const uid = await bounded(getUserId(), null);
+      if (!uid) return records;
+      const snapshot = await bounded(
+        getDocs(collection(db, "users", uid, "matches")),
+        null,
+      );
+      if (!snapshot) return records;
+      const remote = snapshot.docs.map(
+        (d) => ({ ...d.data(), id: d.id, synced: true }) as MatchRecord,
+      );
+      records = [
+        ...new Map([...records, ...remote].map((r) => [r.id, r])).values(),
+      ].sort((a, b) => b.date.localeCompare(a.date));
+      await serialized(() =>
+        AsyncStorage.setItem(KEY, JSON.stringify(records.slice(0, 100))),
+      );
+      // Retry pending offline results, without blocking the history screen.
+      for (const record of records.filter((r) => !r.synced))
+        void saveMatchToFirebase(record).catch(() => {});
+    } catch {
+      /* Show device records when offline or permission is denied. */
     }
-  } catch (error) {
-    console.warn('Firebase fetch note (fallback to local history):', error);
   }
-
-  return [...localMatchHistory];
+  return records;
 }
 
-/**
- * Clears local match history
- */
-export function clearLocalHistory() {
-  localMatchHistory = [];
+function bounded<T>(work: Promise<T>, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), 5000);
+    work.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
 }

@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Full decks and hands are accessible only to trusted server code.
+    match /rooms/{code} { allow read, write: if false; }
+    match /users/{uid}/rooms/{code} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /users/{uid}/matches/{id} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','date','roundsPlayed','winner','players','synced'])
+        && request.resource.data.id == id
+        && request.resource.data.date is string
+        && request.resource.data.roundsPlayed is int
+        && request.resource.data.roundsPlayed > 0
+        && request.resource.data.players is list
+        && request.resource.data.players.size() >= 2
+        && request.resource.data.players.size() <= 6;
+      allow delete: if false;
+    }
+  }
+}

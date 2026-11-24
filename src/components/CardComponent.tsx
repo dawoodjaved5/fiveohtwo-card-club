@@ -1,8 +1,8 @@
-import React from 'react';
-import { StyleSheet, Text, View, Pressable, ViewStyle } from 'react-native';
-import { Card } from '../types/game';
-import { getSuitSymbol } from '../utils/deck';
-import { COLORS, RADIUS, SPACING } from '../constants/theme';
+import React from "react";
+import { StyleSheet, Text, View, Pressable, ViewStyle } from "react-native";
+import { Card } from "../types/game";
+import { getSuitSymbol } from "../utils/deck";
+import { COLORS, RADIUS } from "../constants/theme";
 
 interface CardComponentProps {
   card?: Card;
@@ -12,7 +12,7 @@ interface CardComponentProps {
   disabled?: boolean;
   onPress?: () => void;
   style?: ViewStyle;
-  size?: 'sm' | 'md' | 'lg';
+  size?: "sm" | "md" | "lg";
 }
 
 export const CardComponent: React.FC<CardComponentProps> = ({
@@ -23,10 +23,10 @@ export const CardComponent: React.FC<CardComponentProps> = ({
   disabled = false,
   onPress,
   style,
-  size = 'md',
+  size = "md",
 }) => {
-  const isRed = card?.suit === 'hearts' || card?.suit === 'diamonds';
-  const suitSymbol = card ? getSuitSymbol(card.suit) : '';
+  const isRed = card?.suit === "hearts" || card?.suit === "diamonds";
+  const suitSymbol = card ? getSuitSymbol(card.suit) : "";
 
   const dimensions = {
     sm: { width: 44, height: 64, fontSize: 13, suitSize: 16 },
@@ -53,6 +53,9 @@ export const CardComponent: React.FC<CardComponentProps> = ({
 
   return (
     <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={`${card.rank} of ${card.suit}`}
+      accessibilityState={{ selected: isSelected, disabled }}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
@@ -68,10 +71,20 @@ export const CardComponent: React.FC<CardComponentProps> = ({
     >
       {/* Top Left Rank and Suit */}
       <View style={styles.cornerTop}>
-        <Text style={[styles.rankText, { color: isRed ? COLORS.suitRed : COLORS.suitBlack }]}>
+        <Text
+          style={[
+            styles.rankText,
+            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+          ]}
+        >
           {card.rank}
         </Text>
-        <Text style={[styles.miniSuitText, { color: isRed ? COLORS.suitRed : COLORS.suitBlack }]}>
+        <Text
+          style={[
+            styles.miniSuitText,
+            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+          ]}
+        >
           {suitSymbol}
         </Text>
       </View>
@@ -81,24 +94,41 @@ export const CardComponent: React.FC<CardComponentProps> = ({
         <Text
           style={[
             styles.centerSuit,
-            { fontSize: dimensions.suitSize * 1.3, color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+            {
+              fontSize: dimensions.suitSize * 1.3,
+              color: isRed ? COLORS.suitRed : COLORS.suitBlack,
+            },
           ]}
         >
           {suitSymbol}
         </Text>
-        {card.rank === 'J' && (
+        {(card.rank === "J" ||
+          (card.rank === "7" && card.suit === "hearts") ||
+          (card.rank === "A" && card.suit === "spades")) && (
           <View style={styles.wildBadge}>
-            <Text style={styles.wildText}>WILD</Text>
+            <Text style={styles.wildText}>
+              {card.rank === "7" ? "FINISH" : card.rank === "A" ? "+5" : "WILD"}
+            </Text>
           </View>
         )}
       </View>
 
       {/* Bottom Right Inverted Rank and Suit */}
       <View style={styles.cornerBottom}>
-        <Text style={[styles.rankText, { color: isRed ? COLORS.suitRed : COLORS.suitBlack }]}>
+        <Text
+          style={[
+            styles.rankText,
+            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+          ]}
+        >
           {card.rank}
         </Text>
-        <Text style={[styles.miniSuitText, { color: isRed ? COLORS.suitRed : COLORS.suitBlack }]}>
+        <Text
+          style={[
+            styles.miniSuitText,
+            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+          ]}
+        >
           {suitSymbol}
         </Text>
       </View>
@@ -110,9 +140,9 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
     padding: 3,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 5,
@@ -120,28 +150,28 @@ const styles = StyleSheet.create({
   },
   cardFront: {
     backgroundColor: COLORS.cardBg,
-    borderColor: '#cbd5e1',
+    borderColor: "#cbd5e1",
   },
   cardBack: {
     backgroundColor: COLORS.cardBgBack,
     borderColor: COLORS.surfaceBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: 4,
   },
   cardBackInner: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     borderColor: COLORS.accentGold,
-    backgroundColor: '#0f172a',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#12372D",
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardBackText: {
     color: COLORS.accentGold,
-    fontWeight: '800',
+    fontWeight: "800",
     fontSize: 12,
     letterSpacing: 1,
   },
@@ -163,25 +193,25 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   disabledCard: {
-    opacity: 0.55,
+    opacity: 0.72,
   },
   pressedCard: {
     transform: [{ scale: 0.96 }],
   },
   cornerTop: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
+    alignItems: "center",
+    alignSelf: "flex-start",
     minWidth: 16,
   },
   cornerBottom: {
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    transform: [{ rotate: '180deg' }],
+    alignItems: "center",
+    alignSelf: "flex-end",
+    transform: [{ rotate: "180deg" }],
     minWidth: 16,
   },
   rankText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: "900",
     lineHeight: 14,
   },
   miniSuitText: {
@@ -189,16 +219,16 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   centerContainer: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   centerSuit: {
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   wildBadge: {
     backgroundColor: COLORS.accentGold,
@@ -209,7 +239,7 @@ const styles = StyleSheet.create({
   },
   wildText: {
     fontSize: 7,
-    fontWeight: '900',
-    color: '#000',
+    fontWeight: "900",
+    color: "#000",
   },
 });

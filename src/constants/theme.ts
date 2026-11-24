@@ -1,52 +1,29 @@
 export const COLORS = {
-  // Backgrounds
-  background: '#0a0e1a',       // Deep midnight luxury
-  tableFelt: '#0d1b2a',        // Digital poker felt
-  tableFeltInner: '#1b263b',   // Inner felt ring
-  surface: '#162238',          // Elevated panels & cards
-  surfaceLight: '#223354',
-  surfaceBorder: '#2e436e',
-
-  // Primary brand / accents
-  primary: '#3b82f6',          // Electric blue
-  primaryGlow: 'rgba(59, 130, 246, 0.4)',
-  accentGold: '#f59e0b',       // Trophy / winning gold
-  accentGoldLight: '#fbbf24',
-  success: '#10b981',          // Emerald green
-  danger: '#ef4444',           // Elimination danger / Hearts & Diamonds
-  warning: '#f97316',          // Stack warning (+2/+4)
-
-  // Suits
-  suitRed: '#dc2626',
-  suitBlack: '#1e293b',
-  suitBlackIcon: '#0f172a',
-
-  // Cards
-  cardBg: '#ffffff',
-  cardBgBack: '#1e293b',
-  cardPattern: '#334155',
-  cardPlayableGlow: '#10b981', // Glowing border for legal cards
-  cardSelectedBorder: '#3b82f6',
-
-  // Text
-  textPrimary: '#ffffff',
-  textSecondary: '#94a3b8',
-  textMuted: '#64748b',
-  textDark: '#0f172a',
+  background: "#071C18",
+  tableFelt: "#103C32",
+  tableFeltInner: "#154C3F",
+  surface: "#102B25",
+  surfaceLight: "#1A3A31",
+  surfaceBorder: "#2C4B40",
+  primary: "#D9ED92",
+  primaryGlow: "rgba(217,237,146,0.25)",
+  accentGold: "#E6C778",
+  accentGoldLight: "#F4DFA2",
+  success: "#A9D9AC",
+  danger: "#F18A85",
+  warning: "#E6C778",
+  suitRed: "#C44848",
+  suitBlack: "#173A32",
+  suitBlackIcon: "#173A32",
+  cardBg: "#FFF9E9",
+  cardBgBack: "#214B3E",
+  cardPattern: "#36644E",
+  cardPlayableGlow: "#D9ED92",
+  cardSelectedBorder: "#E6C778",
+  textPrimary: "#F5F3E7",
+  textSecondary: "#A4B9AC",
+  textMuted: "#789385",
+  textDark: "#102B25",
 };
-
-export const SPACING = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 32,
-};
-
-export const RADIUS = {
-  sm: 6,
-  md: 12,
-  lg: 18,
-  full: 9999,
-};
+export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+export const RADIUS = { sm: 6, md: 12, lg: 20, full: 9999 };

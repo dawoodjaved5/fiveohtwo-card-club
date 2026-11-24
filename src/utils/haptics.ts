@@ -1,46 +1,22 @@
-import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
-
-export function triggerCardPlayHaptic() {
-  if (Platform.OS === 'ios' || Platform.OS === 'android') {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {
-      // Ignore if not supported
-    }
-  }
-}
-
-export function triggerCardSelectHaptic() {
-  if (Platform.OS === 'ios' || Platform.OS === 'android') {
-    try {
-      Haptics.selectionAsync();
-    } catch {
-      // Ignore
-    }
-  }
-}
-
-export function triggerSpecialCardHaptic() {
-  if (Platform.OS === 'ios' || Platform.OS === 'android') {
-    try {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
-      // Ignore
-    }
-  }
-}
-
-export function triggerRoundOverHaptic(isWin: boolean) {
-  if (Platform.OS === 'ios' || Platform.OS === 'android') {
-    try {
-      Haptics.notificationAsync(
-        isWin
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Warning
-      );
-    } catch {
-      // Ignore
-    }
-  }
-}
+import * as Haptics from "expo-haptics";
+import { Platform } from "react-native";
+// Unsupported devices may reject asynchronously. Feedback must never interrupt play.
+const feedback = (effect: () => Promise<void>) => {
+  if (Platform.OS !== "web") void effect().catch(() => {});
+};
+export const triggerCardPlayHaptic = () =>
+  feedback(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+export const triggerCardSelectHaptic = () =>
+  feedback(() => Haptics.selectionAsync());
+export const triggerSpecialCardHaptic = () =>
+  feedback(() =>
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+  );
+export const triggerRoundOverHaptic = (win: boolean) =>
+  feedback(() =>
+    Haptics.notificationAsync(
+      win
+        ? Haptics.NotificationFeedbackType.Success
+        : Haptics.NotificationFeedbackType.Warning,
+    ),
+  );

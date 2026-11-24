@@ -1,307 +1,129 @@
-import React, { useEffect, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  ActivityIndicator,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MatchRecord } from '../types/game';
-import { fetchMatchHistory, clearLocalHistory } from '../services/firebase';
-import { COLORS, RADIUS, SPACING } from '../constants/theme';
-
-interface HistoryScreenProps {
-  onBack: () => void;
-}
-
-export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onBack }) => {
+import React, { useCallback, useState } from "react";
+import { Text, View, ActivityIndicator } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { Page, Heading, Button, ui } from "../components/ui";
+import { cloudConfigured, fetchMatchHistory } from "../services/firebase";
+import { MatchRecord } from "../types/game";
+import { goBack } from "../utils/navigation";
+import { COLORS as C } from "../constants/theme";
+export function HistoryScreen() {
   const [history, setHistory] = useState<MatchRecord[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  const loadHistory = async () => {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
     setLoading(true);
-    const data = await fetchMatchHistory();
-    setHistory(data);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    loadHistory();
+    setError("");
+    try {
+      setHistory(await fetchMatchHistory());
+    } catch {
+      setError("Could not read saved results. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
-
-  const handleClear = () => {
-    clearLocalHistory();
-    setHistory([]);
-  };
-
-  const renderMatchCard = ({ item }: { item: MatchRecord }) => {
-    return (
-      <View style={styles.card}>
-        {/* Match Header */}
-        <View style={styles.cardHeader}>
-          <View>
-            <Text style={styles.dateText}>{item.date}</Text>
-            <Text style={styles.roundsText}>
-              {item.roundsPlayed} {item.roundsPlayed === 1 ? 'Round' : 'Rounds'} Played
-            </Text>
-          </View>
-          <View style={styles.winnerBadge}>
-            <Text style={styles.winnerBadgeText}>
-              👑 Winner: {item.winner.name}
-            </Text>
-          </View>
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+  const wins = history.filter((m) =>
+    m.players.some((p) => (p.isYou ?? !p.isBot) && p.rank === 1),
+  ).length;
+  return (
+    <Page>
+      <Heading
+        title="The scorebook."
+        subtitle="Every match has a story. Here’s yours."
+        onBack={goBack}
+      />
+      <View style={[ui.panel, ui.row, { marginBottom: 18 }]}>
+        <View>
+          <Text style={ui.eyebrow}>MATCHES</Text>
+          <Text style={ui.title}>{history.length}</Text>
         </View>
-
-        {/* Players Standings in this Match */}
-        <View style={styles.playersList}>
-          {item.players.map((player) => (
-            <View key={player.name} style={styles.playerRow}>
-              <Text style={styles.playerRank}>
-                {player.rank === 1 ? '🥇' : player.rank === 2 ? '🥈' : '🥉'} #{player.rank}
+        <View>
+          <Text style={ui.eyebrow}>WINS</Text>
+          <Text style={ui.title}>{wins}</Text>
+        </View>
+        <View>
+          <Text style={ui.eyebrow}>WIN RATE</Text>
+          <Text style={ui.title}>
+            {history.length ? Math.round((wins / history.length) * 100) : 0}%
+          </Text>
+        </View>
+      </View>
+      <Text style={[ui.body, { fontSize: 12, marginBottom: 20 }]}>
+        {cloudConfigured
+          ? "Saved on your device. Cloud status is shown for each match. Pull up this screen again to retry pending syncs."
+          : "Saved on this device, including after closing the app."}
+      </Text>
+      {loading && (
+        <ActivityIndicator color={C.primary} style={{ margin: 24 }} />
+      )}
+      {!!error && <Text style={ui.body}>{error}</Text>}
+      {!loading && !history.length && (
+        <View
+          style={[
+            ui.panel,
+            { alignItems: "center", padding: 30, marginBottom: 20 },
+          ]}
+        >
+          <Text style={{ fontSize: 48, color: C.accentGold }}>♧</Text>
+          <Text style={[ui.title, { fontSize: 23 }]}>A fresh scorebook</Text>
+          <Text style={[ui.body, { textAlign: "center" }]}>
+            Finish your first match and the results will be waiting here.
+          </Text>
+          <Button title="Find your table" onPress={() => router.replace("/")} />
+        </View>
+      )}
+      {history.map((match) => (
+        <View key={match.id} style={[ui.panel, { marginBottom: 14 }]}>
+          <Text style={ui.eyebrow}>
+            {new Date(match.date).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })}{" "}
+            · {match.roundsPlayed} ROUNDS
+          </Text>
+          <Text style={[ui.title, { fontSize: 23 }]}>
+            ♔ {match.winner.name} takes the crown
+          </Text>
+          {match.players.map((p, i) => (
+            <View key={i} style={ui.row}>
+              <Text
+                style={[
+                  ui.body,
+                  { flex: 1, color: i === 0 ? C.primary : C.textSecondary },
+                ]}
+              >
+                {p.rank}. {p.name}
               </Text>
-              <Text style={styles.playerName} numberOfLines={1}>
-                {player.name}
-              </Text>
-              <Text style={[styles.playerScore, player.rank === 1 ? styles.winnerScoreText : null]}>
-                {player.score} pts
+              <Text style={{ color: C.textPrimary, fontWeight: "700" }}>
+                {p.score} pts
               </Text>
             </View>
           ))}
-        </View>
-      </View>
-    );
-  };
-
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Top Header */}
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backButton}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Score History</Text>
-        <Pressable onPress={loadHistory} style={styles.refreshButton}>
-          <Text style={styles.refreshButtonText}>🔄</Text>
-        </Pressable>
-      </View>
-
-      {/* Bonus Task Info Banner */}
-      <View style={styles.bonusBanner}>
-        <Text style={styles.bonusIcon}>🔥</Text>
-        <View style={styles.bonusTextCol}>
-          <Text style={styles.bonusTitle}>Firebase Cloud History (Bonus Task)</Text>
-          <Text style={styles.bonusDesc}>
-            Completed matches are persisted to Firebase Firestore and synchronized.
+          <Text
+            style={[
+              ui.eyebrow,
+              { fontSize: 9, color: match.synced ? C.success : C.textMuted },
+            ]}
+          >
+            {match.synced
+              ? "✓ SYNCED TO FIREBASE"
+              : cloudConfigured
+                ? "DEVICE SAVED · CLOUD SYNC PENDING"
+                : "✓ SAVED ON DEVICE"}
           </Text>
         </View>
-      </View>
-
-      {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.accentGold} />
-          <Text style={styles.loadingText}>Fetching records from Firebase...</Text>
-        </View>
-      ) : history.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <Text style={styles.emptyEmoji}>🃏</Text>
-          <Text style={styles.emptyTitle}>No Past Matches Yet</Text>
-          <Text style={styles.emptySubtitle}>
-            Complete a match of 502 to see your recorded game scores here!
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={history}
-          keyExtractor={(item) => item.id}
-          renderItem={renderMatchCard}
-          contentContainerStyle={styles.listContainer}
-        />
-      )}
-
-      {history.length > 0 && (
-        <View style={styles.footer}>
-          <Pressable onPress={handleClear} style={styles.clearButton}>
-            <Text style={styles.clearButtonText}>Clear Local History</Text>
-          </Pressable>
-        </View>
-      )}
-    </SafeAreaView>
+      ))}
+      <Button
+        secondary
+        title="Refresh results"
+        disabled={loading}
+        onPress={() => void load()}
+      />
+    </Page>
   );
-};
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.surfaceBorder,
-    backgroundColor: COLORS.surface,
-  },
-  backButton: {
-    paddingVertical: SPACING.xs,
-    paddingHorizontal: SPACING.sm,
-  },
-  backButtonText: {
-    color: COLORS.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  headerTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  refreshButton: {
-    padding: SPACING.xs,
-  },
-  refreshButtonText: {
-    fontSize: 18,
-  },
-  bonusBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-    borderColor: 'rgba(245, 158, 11, 0.3)',
-    borderWidth: 1,
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
-    borderRadius: RADIUS.md,
-    padding: SPACING.sm,
-  },
-  bonusIcon: {
-    fontSize: 22,
-    marginRight: SPACING.sm,
-  },
-  bonusTextCol: {
-    flex: 1,
-  },
-  bonusTitle: {
-    color: COLORS.accentGold,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  bonusDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    marginTop: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.xl,
-  },
-  loadingText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginTop: SPACING.sm,
-  },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: SPACING.sm,
-  },
-  emptyTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  emptySubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  listContainer: {
-    padding: SPACING.md,
-    gap: SPACING.md,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    padding: SPACING.md,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.surfaceBorder,
-    paddingBottom: SPACING.sm,
-    marginBottom: SPACING.sm,
-  },
-  dateText: {
-    color: COLORS.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  roundsText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  winnerBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: COLORS.accentGold,
-  },
-  winnerBadgeText: {
-    color: COLORS.accentGold,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  playersList: {
-    gap: 6,
-  },
-  playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  playerRank: {
-    width: 45,
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  playerName: {
-    flex: 1,
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  playerScore: {
-    color: COLORS.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  winnerScoreText: {
-    color: COLORS.success,
-    fontWeight: '900',
-  },
-  footer: {
-    padding: SPACING.md,
-    alignItems: 'center',
-  },
-  clearButton: {
-    paddingVertical: SPACING.xs,
-  },
-  clearButtonText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    textDecorationLine: 'underline',
-  },
-});
+}

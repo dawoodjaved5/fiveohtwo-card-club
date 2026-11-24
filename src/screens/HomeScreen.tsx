@@ -1,360 +1,328 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from "react";
 import {
-  StyleSheet,
   View,
   Text,
-  Pressable,
   TextInput,
-  ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, RADIUS, SPACING } from '../constants/theme';
-import { triggerCardPlayHaptic } from '../utils/haptics';
-
-interface HomeScreenProps {
-  onStartGame: (playerCount: number, playerName: string) => void;
-  onOpenRules: () => void;
-  onOpenHistory: () => void;
-}
-
-export const HomeScreen: React.FC<HomeScreenProps> = ({
-  onStartGame,
-  onOpenRules,
-  onOpenHistory,
-}) => {
-  const [playerCount, setPlayerCount] = useState<number>(3);
-  const [playerName, setPlayerName] = useState<string>('Player 1');
-
-  const handleStart = () => {
-    triggerCardPlayHaptic();
-    onStartGame(playerCount, playerName.trim() || 'Player 1');
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+} from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
+import { CardComponent } from "../components/CardComponent";
+import { Page, Button, ui } from "../components/ui";
+import { COLORS as C } from "../constants/theme";
+export const SESSION_KEY = "502.session.v2";
+export function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const [name, setName] = useState("");
+  const [count, setCount] = useState(3);
+  const [resume, setResume] = useState(false);
+  const [mode, setMode] = useState<"solo" | "friends">("solo");
+  const [busy, setBusy] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      void AsyncStorage.multiGet([SESSION_KEY, "502.name"])
+        .then((v) => {
+          setResume(!!v[0][1]);
+          if (v[1][1]) setName(v[1][1]);
+        })
+        .catch(() => {});
+    }, []),
+  );
+  const start = async () => {
+    setBusy(true);
+    try {
+      await AsyncStorage.setItem("502.name", name.trim() || "You");
+      await AsyncStorage.removeItem(SESSION_KEY);
+      router.push({
+        pathname: "/game",
+        params: { count, name: name.trim() || "You" },
+      });
+    } catch {
+      // Storage must not stop a new game from starting. The table reports save failures.
+      router.push({
+        pathname: "/game",
+        params: { count, name: name.trim() || "You" },
+      });
+    } finally {
+      setBusy(false);
+    }
   };
-
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* Logo and Brand Header */}
-        <View style={styles.brandContainer}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>MOBILE CARD ARENA</Text>
-          </View>
-          <Text style={styles.title}>502</Text>
-          <Text style={styles.subtitle}>SHEDDING & SURVIVAL CARD GAME</Text>
-          <View style={styles.accentLine} />
+    <Page>
+      <View style={[ui.row, { flexWrap: "wrap" }]}>
+        <Text style={ui.eyebrow}>THE CARD CLUB</Text>
+        <View style={s.badge}>
+          <Text style={s.badgeText}>♠ 502 ORIGINAL RULES</Text>
         </View>
-
-        {/* Feature Highlights Pills */}
-        <View style={styles.pillRow}>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>⚡ Multi-Card Drops</Text>
-          </View>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>🔥 Stackable 2s</Text>
-          </View>
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>🏆 502 Threshold</Text>
-          </View>
-        </View>
-
-        {/* Game Setup Box */}
-        <View style={styles.setupCard}>
-          <Text style={styles.sectionHeading}>Player Setup</Text>
-
-          {/* Name Input */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Your Display Name</Text>
-            <TextInput
-              style={styles.textInput}
-              value={playerName}
-              onChangeText={setPlayerName}
-              placeholder="Enter name"
-              placeholderTextColor={COLORS.textMuted}
-              maxLength={15}
+      </View>
+      <LinearGradient colors={["#1D4C3B", "#0D2C24"]} style={s.hero}>
+        <Text style={s.heroKicker}>A LITTLE LUCK. A LOT OF STRATEGY.</Text>
+        <Text style={[s.logo, width < 360 && { fontSize: 45 }]}>
+          five<Text style={{ color: C.accentGold }}>oh</Text>two
+          <Text style={{ color: C.primary }}>.</Text>
+        </Text>
+        <Text style={s.tagline}>Play your hand. Stay in the game.</Text>
+        <View style={s.cards}>
+          <View
+            style={{ transform: [{ rotate: "-18deg" }, { translateY: 12 }] }}
+          >
+            <CardComponent
+              card={{ id: "a", rank: "A", suit: "spades" }}
+              size="lg"
             />
           </View>
-
-          {/* Number of Players Selector */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Total Players</Text>
-            <View style={styles.playerCountRow}>
-              {[2, 3, 4].map((count) => {
-                const isSelected = playerCount === count;
-                return (
-                  <Pressable
-                    key={count}
-                    onPress={() => setPlayerCount(count)}
-                    style={[
-                      styles.countButton,
-                      isSelected && styles.countButtonSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.countButtonText,
-                        isSelected && styles.countButtonTextSelected,
-                      ]}
-                    >
-                      {count} Players
-                    </Text>
-                    <Text
-                      style={[
-                        styles.countButtonSub,
-                        isSelected && styles.countButtonSubSelected,
-                      ]}
-                    >
-                      (1 vs {count - 1} Bots)
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+          <View
+            style={{
+              marginLeft: -14,
+              zIndex: 2,
+              transform: [{ rotate: "-2deg" }],
+            }}
+          >
+            <CardComponent
+              card={{ id: "j", rank: "J", suit: "clubs" }}
+              size="lg"
+            />
           </View>
-
-          {/* Start Game Button */}
-          <Pressable
-            onPress={handleStart}
-            style={({ pressed }) => [
-              styles.startButton,
-              pressed && styles.buttonPressed,
-            ]}
+          <View
+            style={{
+              marginLeft: -14,
+              transform: [{ rotate: "17deg" }, { translateY: 12 }],
+            }}
           >
-            <Text style={styles.startButtonText}>PLAY GAME ➔</Text>
-          </Pressable>
+            <CardComponent
+              card={{ id: "7", rank: "7", suit: "hearts" }}
+              size="lg"
+            />
+          </View>
         </View>
-
-        {/* Secondary Navigation */}
-        <View style={styles.menuGroup}>
-          <Pressable
-            onPress={onOpenRules}
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}
-          >
-            <Text style={styles.secondaryButtonIcon}>📖</Text>
-            <View style={styles.buttonTextCol}>
-              <Text style={styles.secondaryButtonTitle}>How to Play</Text>
-              <Text style={styles.secondaryButtonDesc}>Card values, action cards & rules</Text>
-            </View>
-          </Pressable>
-
-          <Pressable
-            onPress={onOpenHistory}
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              styles.bonusButton,
-              pressed && styles.buttonPressed,
-            ]}
-          >
-            <Text style={styles.secondaryButtonIcon}>🔥</Text>
-            <View style={styles.buttonTextCol}>
-              <Text style={styles.secondaryButtonTitle}>
-                Match History <Text style={styles.bonusTag}>Bonus Task</Text>
-              </Text>
-              <Text style={styles.secondaryButtonDesc}>
-                View past game results from Firebase
-              </Text>
-            </View>
-          </Pressable>
+        <View style={s.heroFooter}>
+          <Text style={s.heroFootText}>7 CARDS TO START</Text>
+          <Text style={s.heroFootText}>∞ WAYS TO WIN</Text>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+      </LinearGradient>
+      <View style={[ui.row, { marginVertical: 22 }]}>
+        <View>
+          <Text style={[ui.title, { fontSize: 25 }]}>Take a seat</Text>
+          <Text style={[ui.body, { fontSize: 13 }]}>
+            Last player standing takes the crown.
+          </Text>
+        </View>
+        <Text style={{ fontSize: 26, color: C.accentGold }}>♔</Text>
+      </View>
+      <View style={s.tabs}>
+        {(["solo", "friends"] as const).map((m) => (
+          <Pressable
+            key={m}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === m }}
+            onPress={() => setMode(m)}
+            style={[s.tab, mode === m && s.activeTab]}
+          >
+            <Text
+              style={{
+                color: mode === m ? C.textPrimary : C.textSecondary,
+                fontWeight: "700",
+              }}
+            >
+              {m === "solo" ? "✦  Solo table" : "♧  With friends"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={[ui.panel, { marginTop: 14 }]}>
+        <Text style={ui.eyebrow}>YOUR TABLE NAME</Text>
+        <TextInput
+          accessibilityLabel="Your player name"
+          value={name}
+          onChangeText={setName}
+          maxLength={18}
+          placeholder="What should we call you?"
+          placeholderTextColor={C.textMuted}
+          style={s.input}
+          returnKeyType="done"
+        />
+        {mode === "solo" ? (
+          <>
+            <View style={ui.row}>
+              <Text style={[ui.body, { fontSize: 14 }]}>
+                Players at the table
+              </Text>
+              <Text style={{ color: C.accentGold, fontSize: 12 }}>
+                You + {count - 1} bots
+              </Text>
+            </View>
+            <View style={s.counts}>
+              {[2, 3, 4, 5, 6].map((n) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${n} players`}
+                  accessibilityState={{ selected: count === n }}
+                  key={n}
+                  onPress={() => setCount(n)}
+                  style={[s.count, count === n && s.countActive]}
+                >
+                  <Text
+                    style={{
+                      color: count === n ? C.textDark : C.textSecondary,
+                      fontWeight: "800",
+                      fontSize: 18,
+                    }}
+                  >
+                    {n}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Button
+              title="Deal me in  →"
+              onPress={() => void start()}
+              disabled={busy}
+            />
+            <Text style={s.note}>
+              No connection needed. Your table saves automatically.
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={ui.body}>
+              Your friends. Your private table. Create a room or join with a
+              six-letter code.
+            </Text>
+            <Button
+              title="Enter the lounge  →"
+              onPress={() =>
+                router.push({
+                  pathname: "/rooms",
+                  params: { name: name.trim() || "You" },
+                })
+              }
+            />
+          </>
+        )}
+      </View>
+      {resume && (
+        <View style={{ marginTop: 14 }}>
+          <Button
+            secondary
+            title="↳  Return to your saved table"
+            onPress={() =>
+              router.push({ pathname: "/game", params: { resume: "1" } })
+            }
+          />
+        </View>
+      )}
+      <View style={[ui.row, { marginTop: 24 }]}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/rules")}
+          style={s.footerLink}
+        >
+          <Text style={s.link}>How to play ↗</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/history")}
+          style={s.footerLink}
+        >
+          <Text style={s.link}>Your match history ↗</Text>
+        </Pressable>
+      </View>
+      <Text style={[s.note, { marginTop: 22 }]}>
+        MATCH SUITS. MAKE MOVES. STAY BELOW 502.
+      </Text>
+    </Page>
   );
-};
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    padding: SPACING.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandContainer: {
-    alignItems: 'center',
-    marginVertical: SPACING.md,
-  },
+}
+const s = StyleSheet.create({
   badge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-    borderColor: COLORS.primary,
     borderWidth: 1,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    marginBottom: 6,
+    borderColor: C.surfaceBorder,
+    borderRadius: 20,
+    padding: 8,
   },
   badgeText: {
-    color: COLORS.primary,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  title: {
-    fontSize: 56,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: 2,
-    lineHeight: 64,
-  },
-  subtitle: {
-    color: COLORS.accentGold,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 2,
-    marginTop: 2,
-  },
-  accentLine: {
-    width: 60,
-    height: 3,
-    backgroundColor: COLORS.accentGold,
-    borderRadius: 2,
-    marginTop: SPACING.sm,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginVertical: SPACING.sm,
-  },
-  pill: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-  },
-  pillText: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  setupCard: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: COLORS.surfaceBorder,
-    padding: SPACING.lg,
-    marginVertical: SPACING.md,
-  },
-  sectionHeading: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: SPACING.md,
-  },
-  inputGroup: {
-    marginBottom: SPACING.md,
-  },
-  inputLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  textInput: {
-    backgroundColor: COLORS.surfaceLight,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  playerCountRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  countButton: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceLight,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.sm,
-    alignItems: 'center',
-  },
-  countButtonSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
-  },
-  countButtonText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  countButtonTextSelected: {
-    color: '#ffffff',
-  },
-  countButtonSub: {
-    color: COLORS.textMuted,
     fontSize: 9,
-    marginTop: 2,
-  },
-  countButtonSubSelected: {
-    color: COLORS.primary,
-  },
-  startButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-    marginTop: SPACING.xs,
-    shadowColor: COLORS.primary,
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  startButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '900',
+    color: C.textSecondary,
+    fontWeight: "700",
     letterSpacing: 1,
   },
-  buttonPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
-  },
-  menuGroup: {
-    width: '100%',
-    maxWidth: 380,
-    gap: SPACING.sm,
-  },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
+  hero: {
+    marginTop: 26,
+    padding: 23,
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: COLORS.surfaceBorder,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
+    borderColor: "#315B46",
+    overflow: "hidden",
   },
-  bonusButton: {
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    backgroundColor: 'rgba(245, 158, 11, 0.05)',
+  heroKicker: {
+    color: C.textSecondary,
+    fontSize: 9,
+    letterSpacing: 1.5,
+    fontWeight: "700",
   },
-  secondaryButtonIcon: {
-    fontSize: 24,
-    marginRight: SPACING.md,
+  logo: {
+    fontSize: 59,
+    fontWeight: "900",
+    letterSpacing: -4,
+    color: C.textPrimary,
+    marginTop: 8,
   },
-  buttonTextCol: {
+  tagline: { color: C.textSecondary, fontSize: 14, marginTop: 4 },
+  cards: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginVertical: 28,
+    height: 129,
+  },
+  heroFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderColor: "#FFFFFF18",
+    paddingTop: 15,
+  },
+  heroFootText: {
+    color: C.accentGold,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    fontWeight: "700",
+  },
+  tabs: {
+    backgroundColor: "#041510",
+    padding: 5,
+    borderRadius: 15,
+    flexDirection: "row",
+  },
+  tab: { flex: 1, padding: 13, alignItems: "center", borderRadius: 11 },
+  activeTab: { backgroundColor: C.surfaceLight },
+  input: {
+    color: C.textPrimary,
+    fontSize: 16,
+    backgroundColor: C.background,
+    padding: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.surfaceBorder,
+  },
+  counts: { flexDirection: "row", gap: 8 },
+  count: {
     flex: 1,
+    minHeight: 46,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.surfaceLight,
   },
-  secondaryButtonTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  secondaryButtonDesc: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  bonusTag: {
-    color: COLORS.accentGold,
+  countActive: { backgroundColor: C.primary },
+  note: {
     fontSize: 10,
-    fontWeight: '800',
+    color: C.textMuted,
+    textAlign: "center",
+    lineHeight: 16,
   },
+  footerLink: { paddingVertical: 12 },
+  link: { color: C.textSecondary, fontSize: 13, fontWeight: "600" },
 });

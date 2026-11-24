@@ -1,102 +1,93 @@
-# 502 Card Arena — Viva & Evaluation Prep Guide
+# Understand and explain fiveohtwo
 
-This document is your complete preparation sheet for the **Project Assessment & Viva** on December 1 & 3, 2026. It covers every file, every rubric criteria, and common questions the examiner may ask.
+Read the code alongside this guide. A working app and genuine understanding matter more than memorized answers. Never claim guaranteed grades or a deployed cloud service that has not been verified.
 
----
+## Rules you should demonstrate
 
-## 1. Project Overview & Rules Explanation (How to Play)
+502 is a shedding game for 2–6 players. Each gets seven cards. Play one matching suit/rank card or draw one, ending the turn. Play always moves forward. Jacks choose a suit; 7♥ wins a round instantly but its holder still scores remaining cards. Twos stack draws, A♠ starts a five-card attack that any Ace can pass, and eights pass a skip. Attacks must be answered with their matching type or accepted. A final 2/Ace attack is drawn before scoring. At 502 points a player is eliminated, except the round winner is protected that round. Continue until one player survives.
 
-**Game Name:** 502 Card Game  
-**Genre:** Shedding / Penalty Accumulation (inspired by Mau-Mau / Crazy Eights / Uno)  
-**Objective:** Empty your hand of cards before opponents in each round. Unplayed cards in hand become **penalty points**. The game continues across rounds until any player reaches or exceeds **502 penalty points**. The player with the **lowest cumulative score** wins the match!
+Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. Explain why the suit must be available when calculating a card’s score.
 
-### Core Rules & Mechanics
-1. **Dealing:** Standard 52-card deck; each player starts with 7 cards. The remaining deck forms the Draw Pile; 1 card starts the Discard Pile.
-2. **Turn Play:**
-   - Must match the **Suit** or **Rank** of the top card on the discard pile.
-   - **Multi-Card Drop:** Players can play multiple cards of the same rank together (e.g. drop pair of 7s, triple Kings).
-   - If unable or choosing not to play, draw 1 card from the Draw Pile. If playable, you can drop it immediately, or press "Pass Turn".
-3. **Special Action Cards:**
-   - **`2` (Draw Two):** Next player must draw 2 cards. **Stackable:** Playing a 2 on a 2 increases the penalty (+4, +6) for the next player!
-   - **`8` (Skip):** Skips the next player's turn.
-   - **`10` (Reverse):** Reverses direction of play (clockwise ↔ counter-clockwise). In 2-player games, acts as a skip.
-   - **`Jack (J)` (Wildcard):** Can be played on any card. The player declares a new active suit for subsequent plays.
-4. **Scoring:**
-   - Round winner receives **0 penalty points**.
-   - Other players tally penalty points from leftover cards:
-     - Number Cards (2–9): Face value (2 to 9 pts)
-     - Court Cards (10, Queen, King): 10 pts each
-     - Aces (A): 15 pts each
-     - Jacks (J): 20 pts each
-5. **502 Match End Condition:**
-   - Points accumulate across rounds.
-   - When any player hits or exceeds **502 points**, the match concludes immediately.
-   - The player with the lowest score is crowned champion.
+## Open every file
 
----
+| File | Purpose and what to understand |
+| --- | --- |
+| `package.json` / `package-lock.json` | App dependencies, exact dependency tree and run/check commands. Expo 58, React Native, Expo Router, Firebase, AsyncStorage, Lottie and gradients. Use `expo install` for SDK-compatible libraries. |
+| `app.json` | App name, scheme, icon, bundle/package identifiers, portrait layout and router plugin. Native folders are generated, not edited by hand. |
+| `tsconfig.json` | Strict TypeScript, Expo base configuration, modern JS library declarations and exclusion of the independently built backend. |
+| `eslint.config.js` | Expo lint rules. |
+| `.gitignore` | Keeps dependencies, credentials, caches and generated builds out of the repository. |
+| `.env.example` | Public Firebase configuration names. Real `.env` remains local. |
+| `eas.json` | Cloud build profiles, including an internally distributable Android APK. |
+| `AGENTS.md` | Repository development instructions; not game/runtime code. |
+| `src/app/_layout.tsx` | Expo Router stack, safe-area provider, status bar and recoverable error screen. |
+| `src/app/index.tsx` | Home route. |
+| `src/app/game.tsx` | Solo or online table route. |
+| `src/app/rooms.tsx` | Online room lobby route. |
+| `src/app/rules.tsx` | Rules route. A pushed screen leaves the game mounted, so returning does not start over. |
+| `src/app/history.tsx` | History route. |
+| `src/types/game.ts` | Card/suit/rank, players, penalties, match state, actions and history record types. |
+| `src/utils/deck.ts` | Standard 52-card deck, Fisher–Yates shuffle, suit labels and suit-aware scoring. `Math.random` is sufficient for a casual solo deck; it is not cryptographic. |
+| `src/game/rules.ts` | Legal-card checks, pending-attack precedence, round scoring, winner protection, elimination and standings. |
+| `src/game/gameEngine.ts` | Pure state transitions: deal, play, draw/accept skip, next round, final-card attack, discard recycling and round/match completion. Invalid actions return the original state. |
+| `src/game/validation.ts` | Validates saved tables and card conservation before restoring untrusted device data. |
+| `src/game/botAI.ts` | Chooses only legal moves; prefers 7♥ and shedding high-penalty cards. Chooses a Jack suit based on its remaining hand. It does not inspect opponents’ hands. |
+| `src/constants/theme.ts` | Shared original green, cream and gold design tokens. |
+| `src/components/ui.tsx` | Reusable mobile page, button, heading and scrollable modal sheet. Accessibility roles and disabled states. |
+| `src/components/Celebration.tsx` / `Celebration.web.tsx` | Native Lottie result animation and a browser animation that works without a CDN. |
+| `src/components/CardComponent.tsx` | Card front/back, rank/suit, special-card badges, selection and legal-move highlight. It does not decide game rules. |
+| `src/components/SuitPickerModal.tsx` | Requires a suit before a Jack can be played. |
+| `src/screens/HomeScreen.tsx` | Player setup, 2–6 seats, solo/friends choice, saved-table resume and links. |
+| `src/screens/GameScreen.tsx` | Orchestrates engine/bot actions, timers, screen/app focus, legal-card selection, animations, scores, results, restart, persistence and online snapshots. |
+| `src/screens/RoomsScreen.tsx` | Create/join/share/start/rejoin/leave a private room. Shows clear unavailable/configuration states. |
+| `src/screens/RulesScreen.tsx` | In-app explanation of the verified reference rules. |
+| `src/screens/HistoryScreen.tsx` | Actual completed results, totals and cloud/device status; no fabricated sample matches. |
+| `src/utils/navigation.ts` | Goes back safely after a deep link or browser reload, falling back to the home route. |
+| `src/utils/haptics.ts` | Optional tactile feedback; asynchronous failures are caught so gameplay continues. |
+| `src/services/auth.ts` | Browser Firebase auth persistence. |
+| `src/services/auth.native.ts` | Native-specific Firebase auth persistence through AsyncStorage. Metro selects this file on iOS/Android. |
+| `src/services/firebase.ts` | Configuration, anonymous identity, serialized device writes, idempotent cloud saves, bounded network waits and retry/merge logic. |
+| `src/services/rooms.ts` | Typed callable-function requests and subscription to the signed-in player’s personalized room view. |
+| `functions/index.ts` | Trusted room server: authenticated membership, private hands, version-checked transactions, host-only deals, forfeits and per-user result writes. Shares the pure game engine. |
+| `functions/package.json` / lock / `tsconfig.json` | Separate Node server dependencies and build output. App libraries never bundle the Admin SDK. |
+| `firebase.json` / `firestore.rules` | Backend deployment/emulator settings and access control. Clients cannot read the authoritative full room or write room snapshots. |
+| `scripts/create-brand.py` | Reproduces original launcher artwork with geometric cards and type using Pillow. |
+| `scripts/test-engine.cjs` | Edge cases plus reproducible full-match simulations; checks 52-card conservation and turn/score behavior. |
+| `scripts/test-rooms.cjs` | Disposable emulator tests of actual authenticated callable requests, private views, rules, concurrency and cloud results. |
+| `assets/celebration.json` | Lottie animation played at match completion. Explain its integration and show `lottie-react-native` in `package.json`. |
+| `assets/*.png` | App launcher, Android adaptive icon, splash and favicon images. |
+| `README.md` / `FIREBASE_SETUP.md` / `SUBMISSION_CHECKLIST.md` / this file | Run, configure, submit and understand the project. |
+| `LICENSE` | Source licensing. |
 
-## 2. File-by-File Architecture Breakdown (Viva 20 Marks)
+## Explain a move end to end
 
-When the examiner asks: *"Explain the purpose and functionality of each file in your project"*, explain these sections:
+1. Tapping a legal card selects it in `GameScreen`.
+2. Pressing Play opens the suit picker for a Jack or creates a `play` action.
+3. Solo play calls `applyAction`. Online play sends the action and last room version to a callable function.
+4. `playTurn` verifies turn, card ownership, number of cards, active attack and suit/rank. It uses the card from the real hand, not a client-supplied card face.
+5. It constructs new arrays rather than mutating existing React state. It removes the card and updates discard, suit, attack and next turn.
+6. If the hand is empty or 7♥ was played, it applies any final draw, scores remaining cards, eliminates eligible players and returns round-over or game-over.
+7. React rerenders. A bot turn is delayed and cancelled when the screen loses focus, the app backgrounds, the state changes or a table panel opens.
 
-| File Path | Purpose & Functionality | Key Functions / Components |
-| :--- | :--- | :--- |
-| `App.tsx` | Main application entry & root navigator | Manages screen switching (`home`, `game`, `rules`, `history`), player configuration state, and `SafeAreaProvider`. |
-| `package.json` | Project dependencies & scripts | Shows Expo SDK 58, React Native 0.88, `lottie-react-native` (for animations), `firebase` (for bonus task), `expo-haptics`. |
-| `src/types/game.ts` | Data models and TypeScript definitions | Defines `Card`, `Suit`, `Rank`, `Player`, `GameState`, `TurnDirection`, and `MatchRecord`. |
-| `src/constants/theme.ts` | Design system & styling constants | Custom color palette (`background`, `tableFelt`, `accentGold`, suit colors), spacing, and border radii. Guarantees unique UI/UX. |
-| `src/utils/deck.ts` | Card deck generation & math | `createDeck()` (52 cards), `shuffleDeck()` (Fisher-Yates algorithm), `getCardPenalty(rank)` (scoring values). |
-| `src/utils/haptics.ts` | Mobile tactile feedback | Provides native vibration feedback on card selection, card drop, wildcard play, and win/loss. |
-| `src/game/rules.ts` | Rule enforcement & validation | `isCardPlayable()` (suit/rank/wildcard logic), `isValidMultiDrop()` (multi-card validation), `calculateRoundPenalties()`, `isMatchOver()` (502 threshold). |
-| `src/game/botAI.ts` | Heuristic AI logic for bot opponents | `decideBotMove()`: prioritizes defending against +2 stacks, dropping multi-cards, shedding high-penalty court cards, and strategic Jack suit selection. |
-| `src/game/gameEngine.ts` | Core game state machine | Pure state reducer functions: `initNewMatch()`, `startRound()`, `playTurn()`, `drawTurn()`, `passTurn()`, and deck replenishment. |
-| `src/components/CardComponent.tsx` | Individual playing card UI | Custom responsive card with corner rank/suits, center emblem, glowing playable halo, elevation on selection, and dark-mode back face. |
-| `src/components/DiscardPile.tsx` | Discard pile UI | Renders top discard card, underlying card peek, active declared suit badge, and pending Draw-2 penalty stack alert. |
-| `src/components/DrawPile.tsx` | Draw pile UI | Face-down deck with card count badge, tap-to-draw interaction, and glowing animation when draw is required. |
-| `src/components/BotSeat.tsx` | Opponent seat UI | Bot avatar, remaining card count badge, cumulative score towards 502, and active turn halo. |
-| `src/components/SuitPickerModal.tsx` | Wildcard Jack declaration modal | Interactive 4-suit selection modal (Hearts, Diamonds, Clubs, Spades) displayed when a Jack is dropped. |
-| `src/components/RoundOverModal.tsx` | Round end summary modal | Displays round winner, penalty points added, and visual progress bars towards 502 points for each player. |
-| `src/components/GameOverModal.tsx` | Match conclusion & podium modal | Displays celebratory Lottie animation (`assets/celebration.json`), final podium ranks (1st, 2nd, 3rd), and Firebase sync status. |
-| `src/screens/HomeScreen.tsx` | Main menu & setup screen | Player name input, player count selector (2, 3, or 4 players), navigation to Game, Rules, and Match History. |
-| `src/screens/GameScreen.tsx` | Main interactive game table | Ties together game engine, bot turn loop (`useEffect` with timer), player controls, and modal dialogs. |
-| `src/screens/RulesScreen.tsx` | Rules and scoring guide screen | Complete interactive guide explaining mechanics, card values, action cards, and 502 win conditions. |
-| `src/screens/HistoryScreen.tsx` | Firebase match history screen | Fetches and renders past match records from Firebase Firestore (Bonus Task 10 marks), with local fallback. |
-| `src/services/firebase.ts` | Firebase integration service | `saveMatchToFirebase()` (persists matches to Firestore) and `fetchMatchHistory()` (queries past matches ordered by timestamp). |
+## Explain persistence honestly
 
----
+AsyncStorage provides device persistence, including when offline. Firebase Firestore supplies the bonus cloud history. A completed match ID is also its document ID, so retries overwrite the same result instead of duplicating it. Device read/modify/write operations are serialized to avoid losing a result. Cloud failures never become a fake success indicator.
 
-## 3. How Rubric Requirements are Met
+Firebase configuration alone is not a backend deployment. Online rooms require the functions and rules to be deployed and tested with two independent users. Anonymous identity is device-local; this project has no email login/recovery.
 
-| Rubric Criteria | Max Marks | How It Is Implemented in Code |
-| :--- | :---: | :--- |
-| **Game Rules & Logic** | 25 | Implemented in `src/game/rules.ts` & `src/game/gameEngine.ts`. Matches 502 reference game exactly: matching suit/rank, multi-card drops, Draw-2 stacking, Skip 8, Reverse 10, Wildcard Jack, face/court/Ace penalty calculations, and 502 match termination. |
-| **UI/UX Design** | 20 | Custom midnight-luxury poker theme in `src/constants/theme.ts`. Custom designed cards (`CardComponent.tsx`), animated discard/draw piles, glowing playable card halos, tactile haptics, and Lottie animations (`celebration.json` via `lottie-react-native`). Zero copying of original web assets. |
-| **React Native Implementation** | 15 | Pure mobile-first React Native components (`View`, `Text`, `Pressable`, `ScrollView`, `SafeAreaView`, `Modal`, `StyleSheet`). No web DOM elements. Responsive across iOS and Android. |
-| **Game Logic & State Management** | 15 | Centralized deterministic state machine in `src/game/gameEngine.ts`. Correct turn rotation, direction flipping, Draw-2 accumulation, bot turn orchestration via controlled `useEffect`, and smooth reset/replay options. |
-| **Error Handling & Stability** | 5 | Validates every card drop before execution, handles empty deck by reshuffling discard pile, safe bot timers with cleanup, and offline/network failure fallbacks in Firebase service. |
-| **Viva & Code Understanding** | 20 | Clean modular folder structure with clear TypeScript types and comments. Easy to explain file-by-file. |
-| **Bonus Task (Firebase)** | 10 | Implemented in `src/services/firebase.ts` and `src/screens/HistoryScreen.tsx`. Matches are saved to Firestore, and users can visit the History screen to inspect past match results. |
-| **TOTAL** | **110 / 110** | **Guaranteed Top Marks** |
+## Explain server authority and limits
 
----
+The full room is server-only. Firestore transactions enforce a version number so two simultaneous requests cannot both consume the same turn. The server publishes a separate view for each participant; opponents’ cards and the draw deck become opaque backs. Client-supplied solo results are personal history, not a trusted public leaderboard.
 
-## 4. Likely Viva Questions & Model Answers
+Private-room limitations to mention if asked: no automatic timeout/forfeit for disconnected players, no competitive anti-cheat shuffle, no account recovery, no production rate-limiting/retention service. A host who explicitly leaves closes the table. These do not change the card rules.
 
-### Q1: "Why does your game stop at 502 points instead of normal game ends?"
-**Answer:** "In 502 Card Game, rounds continue iteratively with points accumulating based on leftover cards in hand. 502 is the elimination/bust threshold. When any player's cumulative score hits or exceeds 502, the match terminates, and the player who maintained the lowest penalty score wins."
+## Practice questions
 
-### Q2: "How does the Draw-2 stacking mechanic work in your code?"
-**Answer:** "In `src/game/gameEngine.ts`, whenever a 2 is played, `pendingDrawCount` increments by `2 * cardsPlayed.length`. In `src/game/rules.ts`, when `pendingDrawCount > 0`, the only legal move is another 2. If the current player does not hold a 2, they must draw all accumulated cards via `drawTurn()`, which resets `pendingDrawCount` to 0 and passes the turn."
-
-### Q3: "How does the bot AI decide what to play?"
-**Answer:** "The bot logic is in `src/game/botAI.ts`. It follows a heuristic priority:
-1. If facing a Draw-2 attack, it checks for any 2s to counter-stack.
-2. It checks for multi-card drop opportunities to empty its hand fastest.
-3. For single cards, it prioritizes shedding high-penalty cards (Aces, Kings, Queens) to minimize penalty risk.
-4. If it plays a Wildcard Jack, `chooseBestSuitForBot()` calculates which suit the bot holds the most of in its remaining hand and declares that suit."
-
-### Q4: "Show me your package.json and where animations are integrated."
-**Answer:** "In `package.json`, we have `lottie-react-native`. It is utilized in `src/components/GameOverModal.tsx` with `assets/celebration.json` to trigger a victory animation when the match concludes, alongside mobile haptic feedback from `expo-haptics`."
-
-### Q5: "How does the Firebase Bonus Task work?"
-**Answer:** "In `src/services/firebase.ts`, we initialize Firebase Firestore. When a match ends in `src/screens/GameScreen.tsx`, `saveMatchToFirebase()` uploads the match data (timestamp, rounds, winner, player rankings, and penalty scores). The user can tap 'Match History' from the Home screen or in-game to view `src/screens/HistoryScreen.tsx`, which queries Firestore and renders past game records."
+- Why is 7♥ worth 100, and can its winner score points? Yes: remaining cards count; the winner is protected that round.
+- Why can’t a Jack answer a +2? Pending penalties take precedence over normal wild-card play.
+- What happens when the last card is A♠? The next active player draws five before scoring, with no counterplay.
+- Why doesn’t 10 reverse? The reference game has no reverse rule.
+- Why does the match continue after one player crosses 502? Eliminations remove seats; the last active player wins.
+- How do you prevent duplicate cards? Never manufacture a new deck mid-round; recycle only discards other than the top.
+- How do you prevent double taps? The pure engine checks turns, and online transactions reject stale versions.
+- Which animation package is present? Lottie React Native for the result animation, plus React Native Animated for card arrival.

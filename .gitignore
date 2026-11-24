@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+.env
+.env.*
+!.env.example
+functions/lib/
+functions/node_modules/
+tmp/
+*-debug.log
+*-debug.*.log
+firebase-export-*/

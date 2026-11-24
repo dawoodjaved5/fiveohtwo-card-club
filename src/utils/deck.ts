@@ -1,35 +1,36 @@
-import { Card, Rank, Suit } from '../types/game';
+import { Card, Rank, Suit } from "../types/game";
 
-export const SUITS: Suit[] = ['hearts', 'diamonds', 'clubs', 'spades'];
+export const SUITS: Suit[] = ["hearts", "diamonds", "clubs", "spades"];
 
 export const RANKS: Rank[] = [
-  '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "J",
+  "Q",
+  "K",
+  "A",
 ];
 
 /**
  * Returns the penalty points for a given card rank
  */
-export function getCardPenalty(rank: Rank): number {
-  switch (rank) {
-    case '2': return 2;
-    case '3': return 3;
-    case '4': return 4;
-    case '5': return 5;
-    case '6': return 6;
-    case '7': return 7;
-    case '8': return 8;
-    case '9': return 9;
-    case '10':
-    case 'Q':
-    case 'K':
-      return 10;
-    case 'A':
-      return 15;
-    case 'J':
-      return 20; // Wildcard carries highest risk
-    default:
-      return 0;
-  }
+export function getCardPenalty(card: Card): number {
+  if (
+    (card.rank === "7" && card.suit === "hearts") ||
+    (card.rank === "A" && card.suit === "spades")
+  )
+    return 100;
+  if (["2", "8", "J"].includes(card.rank)) return 30;
+  if (card.rank === "A") return 20;
+  if (["10", "Q", "K"].includes(card.rank)) return 10;
+  return 5;
 }
 
 /**
@@ -53,7 +54,7 @@ export function createDeck(): Card[] {
 }
 
 /**
- * Fisher-Yates shuffle algorithm for cryptographically sound randomness
+ * Fisher-Yates shuffle algorithm for casual-game randomness (not a cryptographic shuffle)
  */
 export function shuffleDeck(deck: Card[]): Card[] {
   const shuffled = [...deck];
@@ -69,10 +70,14 @@ export function shuffleDeck(deck: Card[]): Card[] {
  */
 export function getSuitSymbol(suit: Suit): string {
   switch (suit) {
-    case 'hearts': return '♥';
-    case 'diamonds': return '♦';
-    case 'clubs': return '♣';
-    case 'spades': return '♠';
+    case "hearts":
+      return "♥";
+    case "diamonds":
+      return "♦";
+    case "clubs":
+      return "♣";
+    case "spades":
+      return "♠";
   }
 }
 
@@ -81,9 +86,13 @@ export function getSuitSymbol(suit: Suit): string {
  */
 export function getSuitName(suit: Suit): string {
   switch (suit) {
-    case 'hearts': return 'Hearts';
-    case 'diamonds': return 'Diamonds';
-    case 'clubs': return 'Clubs';
-    case 'spades': return 'Spades';
+    case "hearts":
+      return "Hearts";
+    case "diamonds":
+      return "Diamonds";
+    case "clubs":
+      return "Clubs";
+    case "spades":
+      return "Spades";
   }
 }
