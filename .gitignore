@@ -48,3 +48,5 @@ tmp/
 *-debug.log
 *-debug.*.log
 firebase-export-*/
+
+/output/
