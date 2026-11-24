@@ -1,10 +1,17 @@
-import React from "react";
-import { StyleSheet, Text, View, Pressable, ViewStyle } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from "react-native";
 import { Card } from "../types/game";
 import { getSuitSymbol } from "../utils/deck";
-import { COLORS, RADIUS } from "../constants/theme";
-
-interface CardComponentProps {
+import { COLORS as C } from "../constants/theme";
+interface Props {
   card?: Card;
   isFaceDown?: boolean;
   isSelected?: boolean;
@@ -14,8 +21,41 @@ interface CardComponentProps {
   style?: ViewStyle;
   size?: "sm" | "md" | "lg";
 }
-
-export const CardComponent: React.FC<CardComponentProps> = ({
+const serif = Platform.select({
+  ios: "Georgia",
+  android: "serif",
+  default: "Georgia",
+});
+const two = [
+  { x: 0.5, y: 0.25 },
+  { x: 0.5, y: 0.75 },
+];
+const four = [
+  { x: 0.34, y: 0.25 },
+  { x: 0.66, y: 0.25 },
+  { x: 0.34, y: 0.75 },
+  { x: 0.66, y: 0.75 },
+];
+const six = [...four, { x: 0.34, y: 0.5 }, { x: 0.66, y: 0.5 }];
+const eight = [
+  ...four,
+  { x: 0.34, y: 0.42 },
+  { x: 0.66, y: 0.42 },
+  { x: 0.34, y: 0.58 },
+  { x: 0.66, y: 0.58 },
+];
+const pips: Record<string, { x: number; y: number }[]> = {
+  "2": two,
+  "3": [...two, { x: 0.5, y: 0.5 }],
+  "4": four,
+  "5": [...four, { x: 0.5, y: 0.5 }],
+  "6": six,
+  "7": [...six, { x: 0.5, y: 0.35 }],
+  "8": [...six, { x: 0.5, y: 0.35 }, { x: 0.5, y: 0.65 }],
+  "9": [...eight, { x: 0.5, y: 0.5 }],
+  "10": [...eight, { x: 0.5, y: 0.32 }, { x: 0.5, y: 0.68 }],
+};
+export function CardComponent({
   card,
   isFaceDown = false,
   isSelected = false,
@@ -24,201 +64,204 @@ export const CardComponent: React.FC<CardComponentProps> = ({
   onPress,
   style,
   size = "md",
-}) => {
-  const isRed = card?.suit === "hearts" || card?.suit === "diamonds";
-  const suitSymbol = card ? getSuitSymbol(card.suit) : "";
-
-  const dimensions = {
-    sm: { width: 44, height: 64, fontSize: 13, suitSize: 16 },
-    md: { width: 62, height: 92, fontSize: 16, suitSize: 22 },
-    lg: { width: 78, height: 116, fontSize: 20, suitSize: 28 },
+}: Props) {
+  const dims = {
+    sm: { w: 44, h: 64, rank: 11, pip: 8 },
+    md: { w: 62, h: 92, rank: 14, pip: 11 },
+    lg: { w: 78, h: 116, rank: 17, pip: 15 },
   }[size];
-
-  if (isFaceDown || !card) {
+  const [lift] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (isFaceDown) return;
+    const a = Animated.spring(lift, {
+      toValue: isSelected ? -18 : 0,
+      friction: 7,
+      tension: 160,
+      useNativeDriver: true,
+    });
+    a.start();
+    return () => a.stop();
+  }, [isSelected, isFaceDown, lift]);
+  if (isFaceDown || !card)
     return (
-      <View
-        style={[
-          styles.card,
-          styles.cardBack,
-          { width: dimensions.width, height: dimensions.height },
-          style,
-        ]}
-      >
-        <View style={styles.cardBackInner}>
-          <Text style={styles.cardBackText}>502</Text>
+      <View style={[s.card, s.back, { width: dims.w, height: dims.h }, style]}>
+        <View style={s.backBorder}>
+          <View style={s.backDiamond} />
+          <Text style={s.backMonogram}>
+            5<Text style={{ fontSize: size === "lg" ? 13 : 10 }}>o</Text>2
+          </Text>
+          <View
+            style={[
+              s.backDiamond,
+              { transform: [{ rotate: "45deg" }], width: 8, height: 8 },
+            ]}
+          />
         </View>
       </View>
     );
-  }
-
+  const red = card.suit === "hearts" || card.suit === "diamonds";
+  const ink = red ? "#AA3838" : "#20372F";
+  const suit = getSuitSymbol(card.suit);
+  const face = ["J", "Q", "K"].includes(card.rank);
   return (
-    <Pressable
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={`${card.rank} of ${card.suit}`}
-      accessibilityState={{ selected: isSelected, disabled }}
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.card,
-        styles.cardFront,
-        { width: dimensions.width, height: dimensions.height },
-        isSelected && styles.selectedCard,
-        isPlayable && styles.playableCard,
-        disabled && !isSelected && styles.disabledCard,
-        pressed && styles.pressedCard,
-        style,
-      ]}
+    <Animated.View
+      style={{
+        width: dims.w,
+        height: dims.h,
+        transform: [{ translateY: lift }],
+      }}
     >
-      {/* Top Left Rank and Suit */}
-      <View style={styles.cornerTop}>
-        <Text
-          style={[
-            styles.rankText,
-            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
-          ]}
-        >
-          {card.rank}
-        </Text>
-        <Text
-          style={[
-            styles.miniSuitText,
-            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
-          ]}
-        >
-          {suitSymbol}
-        </Text>
-      </View>
-
-      {/* Center Large Suit */}
-      <View style={styles.centerContainer}>
-        <Text
-          style={[
-            styles.centerSuit,
-            {
-              fontSize: dimensions.suitSize * 1.3,
-              color: isRed ? COLORS.suitRed : COLORS.suitBlack,
-            },
-          ]}
-        >
-          {suitSymbol}
-        </Text>
-        {(card.rank === "J" ||
-          (card.rank === "7" && card.suit === "hearts") ||
-          (card.rank === "A" && card.suit === "spades")) && (
-          <View style={styles.wildBadge}>
-            <Text style={styles.wildText}>
-              {card.rank === "7" ? "FINISH" : card.rank === "A" ? "+5" : "WILD"}
+      <Pressable
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityLabel={`${card.rank} of ${card.suit}`}
+        accessibilityState={{ selected: isSelected, disabled }}
+        onPress={onPress}
+        disabled={disabled}
+        style={({ pressed }) => [
+          s.card,
+          s.front,
+          { width: dims.w, height: dims.h },
+          isPlayable && s.playable,
+          isSelected && s.selected,
+          disabled && onPress && { opacity: 0.86 },
+          pressed && { opacity: 0.95 },
+          style,
+        ]}
+      >
+        <View style={[s.corner, { top: 3, left: 4 }]}>
+          <Text
+            style={{
+              fontFamily: serif,
+              fontSize: dims.rank,
+              lineHeight: dims.rank + 1,
+              fontWeight: "700",
+              color: ink,
+            }}
+          >
+            {card.rank}
+          </Text>
+          <Text
+            style={{
+              fontSize: dims.rank - 3,
+              lineHeight: dims.rank - 1,
+              color: ink,
+            }}
+          >
+            {suit}
+          </Text>
+        </View>
+        {pips[card.rank] ? (
+          pips[card.rank].map((p, i) => (
+            <Text
+              key={i}
+              style={{
+                position: "absolute",
+                left: dims.w * p.x - dims.pip / 2,
+                top: dims.h * p.y - dims.pip * 0.65,
+                fontSize: dims.pip,
+                color: ink,
+                transform: [{ rotate: p.y > 0.5 ? "180deg" : "0deg" }],
+              }}
+            >
+              {suit}
             </Text>
+          ))
+        ) : (
+          <View style={s.centre}>
+            {face && (
+              <View style={[s.courtFrame, { borderColor: ink + "30" }]}>
+                <Text
+                  style={{
+                    fontFamily: serif,
+                    fontSize: dims.w * 0.46,
+                    color: ink,
+                    lineHeight: dims.w * 0.5,
+                  }}
+                >
+                  {card.rank}
+                </Text>
+                <Text style={{ fontSize: dims.w * 0.24, color: ink }}>
+                  {suit}
+                </Text>
+              </View>
+            )}
+            {!face && (
+              <Text style={{ color: ink, fontSize: dims.w * 0.62 }}>
+                {suit}
+              </Text>
+            )}
           </View>
         )}
-      </View>
-
-      {/* Bottom Right Inverted Rank and Suit */}
-      <View style={styles.cornerBottom}>
-        <Text
+        <View
           style={[
-            styles.rankText,
-            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
+            s.corner,
+            { bottom: 3, right: 4, transform: [{ rotate: "180deg" }] },
           ]}
         >
-          {card.rank}
-        </Text>
-        <Text
-          style={[
-            styles.miniSuitText,
-            { color: isRed ? COLORS.suitRed : COLORS.suitBlack },
-          ]}
-        >
-          {suitSymbol}
-        </Text>
-      </View>
-    </Pressable>
+          <Text
+            style={{
+              fontFamily: serif,
+              fontSize: dims.rank,
+              lineHeight: dims.rank + 1,
+              fontWeight: "700",
+              color: ink,
+            }}
+          >
+            {card.rank}
+          </Text>
+          <Text
+            style={{
+              fontSize: dims.rank - 3,
+              lineHeight: dims.rank - 1,
+              color: ink,
+            }}
+          >
+            {suit}
+          </Text>
+        </View>
+        {isPlayable && <View style={s.legalMark} />}
+      </Pressable>
+    </Animated.View>
   );
-};
-
-const styles = StyleSheet.create({
+}
+const s = StyleSheet.create({
   card: {
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    justifyContent: "space-between",
-    padding: 3,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 4,
-  },
-  cardFront: {
-    backgroundColor: COLORS.cardBg,
-    borderColor: "#cbd5e1",
-  },
-  cardBack: {
-    backgroundColor: COLORS.cardBgBack,
-    borderColor: COLORS.surfaceBorder,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 4,
-  },
-  cardBackInner: {
-    width: "100%",
-    height: "100%",
-    borderRadius: RADIUS.sm,
+    borderRadius: 7,
     borderWidth: 1,
-    borderColor: COLORS.accentGold,
-    backgroundColor: "#12372D",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 3,
+  },
+  front: { backgroundColor: "#FBF5E7", borderColor: "#D7CFBB" },
+  back: { backgroundColor: "#243F35", borderColor: "#B2A17C", padding: 4 },
+  backBorder: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#A7997066",
+    borderRadius: 4,
     alignItems: "center",
     justifyContent: "center",
+    gap: 5,
+    overflow: "hidden",
   },
-  cardBackText: {
-    color: COLORS.accentGold,
-    fontWeight: "800",
-    fontSize: 12,
+  backMonogram: {
+    fontFamily: serif,
+    color: "#DDCC9D",
+    fontSize: 17,
+    fontWeight: "700",
     letterSpacing: 1,
   },
-  playableCard: {
-    borderColor: COLORS.cardPlayableGlow,
-    borderWidth: 2,
-    shadowColor: COLORS.cardPlayableGlow,
-    shadowOpacity: 0.6,
-    shadowRadius: 6,
-    elevation: 6,
+  backDiamond: {
+    height: 17,
+    width: 17,
+    borderWidth: 1,
+    borderColor: "#BDAC7666",
+    transform: [{ rotate: "45deg" }],
   },
-  selectedCard: {
-    borderColor: COLORS.primary,
-    borderWidth: 2.5,
-    transform: [{ translateY: -12 }],
-    shadowColor: COLORS.primary,
-    shadowOpacity: 0.7,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  disabledCard: {
-    opacity: 0.72,
-  },
-  pressedCard: {
-    transform: [{ scale: 0.96 }],
-  },
-  cornerTop: {
-    alignItems: "center",
-    alignSelf: "flex-start",
-    minWidth: 16,
-  },
-  cornerBottom: {
-    alignItems: "center",
-    alignSelf: "flex-end",
-    transform: [{ rotate: "180deg" }],
-    minWidth: 16,
-  },
-  rankText: {
-    fontSize: 12,
-    fontWeight: "900",
-    lineHeight: 14,
-  },
-  miniSuitText: {
-    fontSize: 11,
-    lineHeight: 12,
-  },
-  centerContainer: {
+  corner: { position: "absolute", alignItems: "center", zIndex: 2 },
+  centre: {
     position: "absolute",
     top: 0,
     left: 0,
@@ -227,19 +270,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  centerSuit: {
-    fontWeight: "bold",
+  courtFrame: {
+    borderWidth: 1,
+    width: "55%",
+    height: "62%",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EBDDBF44",
   },
-  wildBadge: {
-    backgroundColor: COLORS.accentGold,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
-    borderRadius: 3,
-    marginTop: 2,
+  playable: { borderColor: "#C7AE6B", borderWidth: 1.5 },
+  selected: {
+    borderColor: C.accentGold,
+    borderWidth: 2,
+    shadowOpacity: 0.4,
+    shadowRadius: 7,
+    elevation: 10,
   },
-  wildText: {
-    fontSize: 7,
-    fontWeight: "900",
-    color: "#000",
+  legalMark: {
+    position: "absolute",
+    height: 3,
+    width: 14,
+    borderRadius: 2,
+    backgroundColor: "#C3A351",
+    bottom: 4,
+    alignSelf: "center",
   },
 });

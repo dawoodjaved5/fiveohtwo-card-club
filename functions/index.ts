@@ -15,6 +15,7 @@ const db = getFirestore();
 interface Member {
   id: string;
   name: string;
+  ready: boolean;
 }
 interface Room {
   code: string;
@@ -94,7 +95,7 @@ export const createRoom = onCall(options, async (request) => {
       const room: Room = {
         code,
         hostId: uid,
-        members: [{ id: uid, name }],
+        members: [{ id: uid, name, ready: true }],
         state: null,
         version: 0,
         createdAt: Date.now(),
@@ -126,11 +127,31 @@ export const joinRoom = onCall(options, async (request) => {
       );
     if (room.members.length >= 6)
       throw new HttpsError("resource-exhausted", "The table is full.");
-    room.members.push({ id: uid, name });
+    room.members.push({ id: uid, name, ready: false });
     room.version++;
     publish(tx, room);
   });
   return { code };
+});
+export const setRoomReady = onCall(options, async (request) => {
+  const uid = user(request);
+  const code = roomCode(request.data?.code);
+  if (typeof request.data?.ready !== "boolean")
+    throw new HttpsError("invalid-argument", "Choose ready or not ready.");
+  await db.runTransaction(async (tx) => {
+    const room = (await tx.get(db.doc(`rooms/${code}`))).data() as
+      Room | undefined;
+    assertRoom(room);
+    if (room.state)
+      throw new HttpsError("failed-precondition", "The match already started.");
+    const member = room.members.find((m) => m.id === uid);
+    if (!member)
+      throw new HttpsError("permission-denied", "Join this table first.");
+    member.ready = request.data.ready;
+    room.version++;
+    publish(tx, room);
+  });
+  return { ok: true };
 });
 export const startRoom = onCall(options, async (request) => {
   const uid = user(request);
@@ -145,6 +166,11 @@ export const startRoom = onCall(options, async (request) => {
       throw new HttpsError(
         "failed-precondition",
         "Seat at least two players first.",
+      );
+    if (room.members.some((m) => !m.ready))
+      throw new HttpsError(
+        "failed-precondition",
+        "Wait for every player to be ready.",
       );
     const state = initNewMatch(room.members.length);
     state.players = state.players.map((p, i) => ({
@@ -185,7 +211,7 @@ export const roomAction = onCall(options, async (request) => {
   const uid = user(request);
   const code = roomCode(request.data?.code);
   const action = request.data?.action as GameAction;
-  if (!action || !["play", "draw", "next"].includes(action.type))
+  if (!action || !["play", "draw", "next", "restart"].includes(action.type))
     throw new HttpsError("invalid-argument", "Unknown move.");
   await db.runTransaction(async (tx) => {
     const room = (await tx.get(db.doc(`rooms/${code}`))).data() as
@@ -198,8 +224,29 @@ export const roomAction = onCall(options, async (request) => {
         "aborted",
         "The table changed. Try your move again.",
       );
-    if (action.type === "next" && room.hostId !== uid)
+    if (
+      (action.type === "next" || action.type === "restart") &&
+      room.hostId !== uid
+    )
       throw new HttpsError("permission-denied", "Only the host can deal.");
+    if (action.type === "restart") {
+      if (room.state.status !== "game_over" || room.members.length < 2)
+        throw new HttpsError(
+          "failed-precondition",
+          "Finish this match and keep at least two players seated.",
+        );
+      const fresh = initNewMatch(room.members.length);
+      fresh.players = fresh.players.map((p, i) => ({
+        ...p,
+        id: room.members[i].id,
+        name: room.members[i].name,
+        isBot: false,
+      }));
+      room.state = startRound(fresh.players, 1, room.hostId, fresh.id);
+      room.version++;
+      publish(tx, room);
+      return;
+    }
     const index = room.state.players.findIndex((p) => p.id === uid);
     const next = applyAction(room.state, index, action);
     if (next === room.state)
@@ -221,12 +268,14 @@ export const leaveRoom = onCall(options, async (request) => {
     const room = (await tx.get(db.doc(`rooms/${code}`))).data() as
       Room | undefined;
     if (!room || !room.members.some((m) => m.id === uid)) return;
-    if (room.hostId === uid) {
+    if (room.members.length === 1) {
       room.closed = true;
       room.version++;
       publish(tx, room);
       return;
     }
+    if (room.hostId === uid)
+      room.hostId = room.members.find((m) => m.id !== uid)!.id;
     if (room.state?.status === "playing") {
       const index = room.state.players.findIndex((p) => p.id === uid);
       const departing = room.state.players[index];

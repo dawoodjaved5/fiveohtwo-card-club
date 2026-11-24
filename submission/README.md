@@ -15,3 +15,7 @@ These are supplemental UI/gameplay evidence. Record the **native iOS or Android 
 - `gameplay-web-preview.mp4`: edited gameplay capture.
 
 See `../SUBMISSION_CHECKLIST.md` for the final hand-in requirements and demo sequence.
+
+## Updated circular-table design
+
+The newer captures and slowed motion demonstration are in `redesign/`. They supersede the earlier visual design shown by the numbered screenshots above. The original recording remains useful as a full-match rules/history demonstration; the redesign clip demonstrates the newer movement and seating. See `redesign/README.md` for exact scope and local-only room labeling.

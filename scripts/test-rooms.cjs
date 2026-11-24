@@ -67,6 +67,11 @@ async function run() {
   let room = (await db.doc(`rooms/${code}`).get()).data();
   assert.equal(room.members.length, 2);
   assert.equal((await call("startRoom", { code }, b)).status, 403);
+  assert.equal((await call("startRoom", { code }, a)).status, 400);
+  assert.equal(
+    (await call("setRoomReady", { code, ready: true }, b)).status,
+    200,
+  );
   assert.equal((await call("startRoom", { code }, a)).status, 200);
   assert.equal(
     (await call("joinRoom", { code, name: "Late" }, outsider)).status,
@@ -158,8 +163,38 @@ async function run() {
   console.log(
     "✓ Server-validated gameplay, round transitions and both users’ cloud history",
   );
+  assert.equal(
+    (
+      await call(
+        "roomAction",
+        { code, version: room.version, action: { type: "restart" } },
+        b,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await call(
+        "roomAction",
+        { code, version: room.version, action: { type: "restart" } },
+        a,
+      )
+    ).status,
+    200,
+  );
+  const rematched = (await db.doc(`rooms/${code}`).get()).data();
+  assert.equal(rematched.state.roundNumber, 1);
+  assert.ok(rematched.state.players.every((p) => p.totalScore === 0));
+  assert.notEqual(rematched.state.id, room.state.id);
+  assert.equal((await call("leaveRoom", { code }, a)).status, 200);
+  const transferred = (await db.doc(`rooms/${code}`).get()).data();
+  assert.equal(transferred.hostId, b.id);
+  assert.equal(transferred.closed, false);
+  console.log("✓ Readiness, host-only rematch and host transfer");
   const second = (await call("createRoom", { name: "Host" }, a)).result.code;
   await call("joinRoom", { code: second, name: "Friend" }, b);
+  await call("setRoomReady", { code: second, ready: true }, b);
   await call("startRoom", { code: second }, a);
   assert.equal((await call("leaveRoom", { code: second }, b)).status, 200);
   const left = (await db.doc(`rooms/${second}`).get()).data();

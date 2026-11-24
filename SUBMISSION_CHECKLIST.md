@@ -37,3 +37,7 @@ Set the `EXPO_PUBLIC_FIREBASE_*` values for the EAS build environment if you nee
 ## Test notes
 
 Actual native screenshots, device recordings, live cloud verification and print/self-assessment details must reflect what you personally ran. The project intentionally contains no fabricated history or pre-awarded evaluation marks.
+
+## Updated local multiplayer demo
+
+The owner chose to keep production rooms disabled because Cloud Functions requires Blaze. Run `npm run rooms:emulators` and `npm run web:rooms` in separate terminals for the verified local-room demonstration. Use `localhost:8085` and `127.0.0.1:8085` as independent users. Do not call this an internet-hosted multiplayer deployment. Production Firebase score history was independently verified and does not require the room deployment.

@@ -19,9 +19,11 @@ Scan the QR code using a compatible Expo Go on iOS or Android. For a browser pre
 - Exactly one card per move; drawing ends the turn.
 - Stacking 2s, passed five-card Ace attacks, answerable skips, wild Jacks and the 7♥ instant finish.
 - Correct suit-dependent penalties, multi-round elimination, winner protection and replay.
-- Scoreboard, move log, in-app rules, legal-card hints and Lottie victory animation.
+- Players seated around an oval felt table, fanned hands, traditional pip cards, and animated deals, throws and draws.
+- Scoreboard, move log, card-effect hints, reduced-motion support and Lottie victory animation.
 - Automatic solo-table resume and completed-match history persisted on the device.
-- Firebase history sync, plus private online rooms after backend configuration/deployment.
+- Verified live Firebase history sync. Private rooms include readiness, automatic entry, reconnect views, host transfer and host-controlled rematches.
+- Room backend tested locally; live rooms remain disabled by owner choice until Blaze/deployment. See the two-terminal emulator demo in `FIREBASE_SETUP.md`.
 
 Reference: [official 502 rules](https://502-game.vercel.app/rules), checked November 24, 2026. Notable corrections from the original project: no reverse 10, no multiple-card drops, no play-after-draw, and the match continues until one player remains rather than ending at the first elimination.
 

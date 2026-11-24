@@ -13,6 +13,7 @@ try {
       "src/game/gameEngine.ts",
       "src/game/botAI.ts",
       "src/game/validation.ts",
+      "src/game/tablePresentation.ts",
       "--ignoreConfig",
       "--outDir",
       out,
@@ -238,6 +239,39 @@ try {
     const broken = JSON.parse(JSON.stringify(state));
     broken.deck[0] = broken.players[0].hand[0];
     assert.equal(isRestorableMatch(broken), false);
+  });
+  test("Table motion follows actual plays/draws and leaves game state untouched", () => {
+    const P = require(path.join(out, "game/tablePresentation"));
+    const before = E.initNewMatch(4);
+    const original = JSON.stringify(before);
+    const after = E.drawTurn(before, 0);
+    const travels = P.cardTravels(before, after);
+    assert.equal(travels.length, 1);
+    assert.equal(travels[0].kind, "draw");
+    assert.equal(travels[0].playerId, before.players[0].id);
+    assert.equal(travels[0].card, undefined);
+    assert.equal(JSON.stringify(before), original);
+    assert.equal(P.cardTravels(before, before).length, 0);
+    assert.equal(P.cardTravels(null, before).length, 28);
+    assert.equal(P.cardTravels(null, after).length, 0);
+    for (let count = 2; count <= 6; count++) {
+      const s = E.initNewMatch(count);
+      for (const p of s.players) {
+        const seated = P.tableSeats(s.players, p.id);
+        assert.equal(seated.length, count - 1);
+        assert.equal(P.seatPositions(seated.length).length, count - 1);
+        assert.ok(
+          P.seatPositions(seated.length).every(
+            (v) => v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1,
+          ),
+        );
+      }
+    }
+    const tableState = table([[card("9", "hearts"), card("4")], [card("5")]]);
+    const played = play(tableState, card("9", "hearts"));
+    const flight = P.cardTravels(tableState, played);
+    assert.equal(flight[0].kind, "play");
+    assert.equal(flight[0].card.id, card("9", "hearts").id);
   });
   let simulatedTurns = 0;
   test("500 complete seeded matches at 2–6 players conserve all cards and terminate", () => {

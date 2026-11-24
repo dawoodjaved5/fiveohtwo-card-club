@@ -1,19 +1,26 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getApp, getApps, initializeApp } from "firebase/app";
-import { signInAnonymously } from "firebase/auth";
+import { getApps, initializeApp } from "firebase/app";
+import { signInAnonymously, connectAuthEmulator } from "firebase/auth";
 import {
   collection,
   doc,
   getDocs,
   getFirestore,
   setDoc,
+  connectFirestoreEmulator,
 } from "firebase/firestore";
 import { persistentAuth } from "./auth";
 import { MatchRecord } from "../types/game";
+export const usingEmulators =
+  process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATORS === "true";
+export const emulatorHost =
+  process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST || "127.0.0.1";
 const config = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  projectId: usingEmulators
+    ? "demo-fiveohtwo"
+    : process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
   storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
@@ -23,13 +30,25 @@ export const cloudConfigured = !!(
   config.projectId &&
   config.appId
 );
+const appName = usingEmulators ? "fiveohtwo-local" : "[DEFAULT]";
 export const firebaseApp = cloudConfigured
-  ? getApps().length
-    ? getApp()
-    : initializeApp(config)
+  ? (getApps().find((a) => a.name === appName) ??
+    initializeApp(config, appName))
   : null;
 export const db = firebaseApp ? getFirestore(firebaseApp) : null;
-const KEY = "502.history.v2";
+if (usingEmulators && firebaseApp && db) {
+  try {
+    connectFirestoreEmulator(db, emulatorHost, 8080);
+    connectAuthEmulator(
+      persistentAuth(firebaseApp),
+      `http://${emulatorHost}:9099`,
+      { disableWarnings: true },
+    );
+  } catch {
+    /* Already attached during development refresh. */
+  }
+}
+const KEY = usingEmulators ? "502.history.emulator.v1" : "502.history.v2";
 let authPromise: Promise<string> | null = null;
 export async function getUserId(): Promise<string> {
   if (!firebaseApp)

@@ -1,19 +1,138 @@
-import React, { useEffect, useState } from "react";
-import { Pressable, Share, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Pressable,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useLocalSearchParams } from "expo-router";
-import { Page, Heading, Button, ui } from "../components/ui";
-import { cloudConfigured, getUserId } from "../services/firebase";
+import { LinearGradient } from "expo-linear-gradient";
+import { Page, Heading, Button, Sheet, ui } from "../components/ui";
+import { getUserId, usingEmulators } from "../services/firebase";
 import {
   createRoom,
   joinRoom,
   leaveRoom,
+  onlineRoomsEnabled,
+  roomAction,
+  roomError,
   RoomView,
+  setRoomReady,
   startRoom,
   watchRoom,
 } from "../services/rooms";
 import { COLORS as C } from "../constants/theme";
-const ROOM_KEY = "502.room";
+const ROOM_KEY = usingEmulators ? "502.room.local" : "502.room";
+function LobbyTable({ room, code }: { room: RoomView | null; code: string }) {
+  const { width } = useWindowDimensions();
+  const w = Math.min(520, width - 48);
+  const h = 300;
+  const seats = [
+    { x: 0.5, y: 0.1 },
+    { x: 0.86, y: 0.32 },
+    { x: 0.86, y: 0.75 },
+    { x: 0.5, y: 0.95 },
+    { x: 0.14, y: 0.75 },
+    { x: 0.14, y: 0.32 },
+  ];
+  return (
+    <View
+      style={{
+        height: h + 30,
+        width: w,
+        alignSelf: "center",
+        marginBottom: 20,
+      }}
+    >
+      <LinearGradient
+        colors={["#6F533C", "#352A21"]}
+        style={{
+          position: "absolute",
+          left: w * 0.14,
+          right: w * 0.14,
+          top: 42,
+          bottom: 28,
+          borderRadius: 150,
+          padding: 7,
+        }}
+      >
+        <LinearGradient
+          colors={["#245B4F", "#103A30"]}
+          style={{
+            flex: 1,
+            borderRadius: 150,
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            borderWidth: 1,
+            borderColor: "#C8BB922A",
+          }}
+        >
+          <Text style={s.kicker}>YOUR PRIVATE TABLE</Text>
+          <Text selectable style={s.roomCode}>
+            {code}
+          </Text>
+          <Text style={s.tableNote}>
+            {room?.members.length ?? 0} / 6 seats taken
+          </Text>
+        </LinearGradient>
+      </LinearGradient>
+      {seats.map((p, i) => {
+        const member = room?.members[i];
+        return (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              left: p.x * w - 42,
+              top: p.y * h - 22,
+              width: 84,
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={[
+                s.lobbyAvatar,
+                !member && s.emptyAvatar,
+                member?.ready && { borderColor: C.accentGold },
+              ]}
+            >
+              <Text
+                style={{
+                  color: member ? "#E8D6A5" : "#688075",
+                  fontWeight: "700",
+                  fontSize: 13,
+                }}
+              >
+                {member ? member.name.slice(0, 2).toUpperCase() : "+"}
+              </Text>
+            </View>
+            <Text numberOfLines={1} style={s.memberName}>
+              {member?.name ?? "Open seat"}
+            </Text>
+            {member && (
+              <Text
+                style={{
+                  fontSize: 8,
+                  letterSpacing: 0.4,
+                  color: member.ready ? C.accentGold : C.textMuted,
+                }}
+              >
+                {member.id === room?.hostId ? "HOST · " : ""}
+                {member.ready ? "READY" : "GETTING READY"}
+              </Text>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 export function RoomsScreen() {
   const params = useLocalSearchParams<{ name?: string }>();
   const [name, setName] = useState(params.name || "You");
@@ -23,8 +142,10 @@ export function RoomsScreen() {
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [connected, setConnected] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const wasWaiting = useRef(false);
   useEffect(() => {
+    if (!onlineRoomsEnabled) return;
     void AsyncStorage.getItem(ROOM_KEY)
       .then((c) => {
         if (c) setJoined(c);
@@ -32,7 +153,7 @@ export function RoomsScreen() {
       .catch(() => {});
   }, []);
   useEffect(() => {
-    if (!joined) return;
+    if (!joined || !onlineRoomsEnabled) return;
     let live = true;
     let unsubscribe: (() => void) | undefined;
     void getUserId()
@@ -42,19 +163,23 @@ export function RoomsScreen() {
           joined,
           (v) => {
             if (!live) return;
-            setConnected(true);
             setView(v);
             if (!v || v.closed) {
               setError(
-                "This room has closed. Create a new table or join another.",
+                "This table has closed. There’s always room at a new one.",
               );
               setJoined("");
-              void AsyncStorage.removeItem(ROOM_KEY);
+              wasWaiting.current = false;
+              void AsyncStorage.removeItem(ROOM_KEY).catch(() => {});
+              return;
             }
+            if (v.state && wasWaiting.current) {
+              wasWaiting.current = false;
+              router.replace({ pathname: "/game", params: { room: joined } });
+            } else if (!v.state) wasWaiting.current = true;
           },
           (e) => {
-            setConnected(false);
-            setError(e.message);
+            if (live) setError(roomError(e));
           },
         );
       })
@@ -62,175 +187,203 @@ export function RoomsScreen() {
         if (live) unsubscribe = fn;
         else fn();
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (live) setError(roomError(e));
+      });
     return () => {
       live = false;
       unsubscribe?.();
     };
   }, [joined]);
   const run = async (work: () => Promise<unknown>) => {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
       await work();
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Connection failed. Please try again.",
-      );
+      setError(roomError(e));
     } finally {
       setBusy(false);
     }
   };
   const enter = async (create: boolean) => {
-    const result = await (create
+    const r = await (create
       ? createRoom(name)
       : joinRoom(code.trim().toUpperCase(), name));
-    await AsyncStorage.setItem(ROOM_KEY, result.code);
-    setJoined(result.code);
+    setView(null);
+    setJoined(r.code);
+    void AsyncStorage.setItem(ROOM_KEY, r.code).catch(() => {});
   };
+  const me = view?.members.find((m) => m.id === uid);
+  const connected = !!view && !view.fromCache;
+  const allReady =
+    !!view && view.members.length >= 2 && view.members.every((m) => m.ready);
+  const isHost = view?.hostId === uid;
   return (
     <Page>
       <Heading
-        title="The lounge."
-        subtitle="Good company. Great hands."
+        title={joined ? "Your table." : "Bring your people."}
+        subtitle={
+          joined
+            ? "A good hand starts with good company."
+            : "A private game of 502. Just you and your friends."
+        }
         onBack={() => router.replace("/")}
       />
-      {!cloudConfigured ? (
+      {!onlineRoomsEnabled ? (
         <View style={ui.panel}>
-          <Text style={[ui.title, { fontSize: 24 }]}>
-            The lounge is warming up.
+          <Text style={[ui.title, { fontSize: 27 }]}>
+            The lounge is taking a break.
           </Text>
           <Text style={ui.body}>
-            Private tables are currently unavailable. Your solo table is always
-            open, even offline.
-          </Text>
-          <Text style={ui.body}>
-            When the lounge opens, invite your friends with a private room code
-            and take a seat together.
+            Private tables are unavailable right now. Solo games are ready
+            whenever you are.
           </Text>
           <Button
-            title="Play a solo table"
+            title="Play a solo hand"
             onPress={() => router.replace("/")}
           />
         </View>
       ) : joined ? (
-        <View style={ui.panel}>
-          <Text style={ui.eyebrow}>YOUR PRIVATE TABLE</Text>
-          <Text
-            selectable
-            style={[
-              ui.title,
-              { fontSize: 42, letterSpacing: 6, color: C.accentGold },
-            ]}
+        <>
+          <LobbyTable room={view} code={joined} />
+          <View
+            style={[ui.row, { justifyContent: "center", marginBottom: 18 }]}
           >
-            {joined}
-          </Text>
-          <Text style={ui.body}>
-            {connected
-              ? "Room connected. Share this code with your friends."
-              : "Connecting to your table…"}
-          </Text>
+            <View
+              style={{
+                height: 5,
+                width: 5,
+                borderRadius: 3,
+                backgroundColor: connected ? C.success : C.warning,
+              }}
+            />
+            <Text style={{ color: C.textSecondary, fontSize: 11 }}>
+              {connected ? "Table connected" : "Reconnecting to your seat…"}
+            </Text>
+          </View>
           <Button
             secondary
-            title="Share room code ↗"
+            title="Share the table code ↗"
             onPress={() =>
               void Share.share({
-                message: `Join my fiveohtwo card table. Room code: ${joined}`,
+                message: `Take a seat at my fiveohtwo table. Room code: ${joined}`,
               }).catch(() => {})
             }
           />
-          {view?.members.map((m, i) => (
-            <View key={m.id} style={ui.row}>
-              <Text style={ui.body}>
-                {i + 1}. {m.name}
-                {m.id === uid ? " (you)" : ""}
-              </Text>
-              <Text style={ui.eyebrow}>
-                {m.id === view.hostId ? "HOST" : "SEATED"}
-              </Text>
-            </View>
-          ))}
-          <Text style={[ui.body, { fontSize: 12 }]}>
-            {view?.state
-              ? "The game is underway. Rejoin with your hand and scores intact."
-              : `${view?.members.length || 0} / 6 seated · At least 2 players to start.`}
-          </Text>
-          {view?.state ? (
-            <Button
-              disabled={busy || !connected}
-              title="Return to the game →"
-              onPress={() =>
-                router.push({ pathname: "/game", params: { room: joined } })
-              }
-            />
-          ) : (
-            <Button
-              disabled={
-                busy ||
-                !connected ||
-                view?.hostId !== uid ||
-                (view?.members.length ?? 0) < 2
-              }
-              title={
-                view?.hostId === uid
-                  ? "Start the match →"
-                  : "Waiting for the host…"
-              }
-              onPress={() =>
-                void run(async () => {
-                  await startRoom(joined);
-                  router.push({ pathname: "/game", params: { room: joined } });
-                })
-              }
-            />
-          )}
-          <Button
-            secondary
+          <View style={{ gap: 12, marginTop: 14 }}>
+            {!view?.state ? (
+              <>
+                <Text style={[ui.body, { fontSize: 13, textAlign: "center" }]}>
+                  {allReady
+                    ? "Everyone is ready. Time to deal."
+                    : "Each player taps Ready before the host deals."}
+                </Text>
+                <Button
+                  disabled={busy || !connected || !me}
+                  secondary={!!me?.ready}
+                  title={
+                    me?.ready ? "✓ You’re ready · tap to change" : "I’m ready"
+                  }
+                  onPress={() =>
+                    void run(() => setRoomReady(joined, !me?.ready))
+                  }
+                />
+                {isHost ? (
+                  <Button
+                    disabled={busy || !connected || !allReady}
+                    title={busy ? "Dealing…" : "Deal the first hand →"}
+                    onPress={() => void run(() => startRoom(joined))}
+                  />
+                ) : (
+                  <Text style={[s.tableNote, { textAlign: "center" }]}>
+                    The host will deal when everyone is ready.
+                  </Text>
+                )}
+              </>
+            ) : (
+              <>
+                <Text style={[ui.body, { textAlign: "center", fontSize: 13 }]}>
+                  {view.state.status === "game_over"
+                    ? "The match is complete. Stay for another hand."
+                    : "Your hand and scores are waiting at the table."}
+                </Text>
+                <Button
+                  disabled={busy || !connected}
+                  title={
+                    view.state.status === "game_over"
+                      ? "See the result →"
+                      : "Return to your seat →"
+                  }
+                  onPress={() =>
+                    router.replace({
+                      pathname: "/game",
+                      params: { room: joined },
+                    })
+                  }
+                />
+                {isHost && view.state.status === "game_over" && (
+                  <Button
+                    secondary
+                    disabled={busy || !connected || view.members.length < 2}
+                    title="Deal a rematch"
+                    onPress={() =>
+                      void run(async () => {
+                        await roomAction(joined, view.version, {
+                          type: "restart",
+                        });
+                        router.replace({
+                          pathname: "/game",
+                          params: { room: joined },
+                        });
+                      })
+                    }
+                  />
+                )}
+              </>
+            )}
+          </View>
+          <Pressable
+            accessibilityRole="button"
             disabled={busy}
-            title={view?.state ? "Leave this match" : "Leave the room"}
-            onPress={() =>
-              void run(async () => {
-                await leaveRoom(joined);
-                await AsyncStorage.removeItem(ROOM_KEY);
-                setJoined("");
-                setView(null);
-              })
-            }
-          />
-          <Text style={[ui.body, { fontSize: 11 }]}>
-            {view?.state
-              ? "Leaving an active match forfeits your seat. If the host leaves, the table closes."
-              : "Only the host can deal the first round."}
-          </Text>
-        </View>
+            onPress={() => setConfirmLeave(true)}
+            style={{ padding: 20, alignItems: "center" }}
+          >
+            <Text style={{ color: C.textMuted, fontSize: 12 }}>
+              Leave this table
+            </Text>
+          </Pressable>
+        </>
       ) : (
-        <View style={ui.panel}>
-          <Text style={ui.eyebrow}>YOUR NAME</Text>
-          <TextInput
-            accessibilityLabel="Online player name"
-            value={name}
-            onChangeText={setName}
-            maxLength={18}
-            style={{
-              backgroundColor: C.background,
-              color: C.textPrimary,
-              padding: 15,
-              borderRadius: 12,
-            }}
-          />
-          <Button
-            disabled={busy || !name.trim()}
-            title={busy ? "Connecting…" : "Create a private room"}
-            onPress={() => void run(() => enter(true))}
-          />
-          <View
-            style={{
-              height: 1,
-              backgroundColor: C.surfaceBorder,
-              marginVertical: 8,
-            }}
-          />
-          <Text style={ui.eyebrow}>HAVE AN INVITE?</Text>
+        <>
+          <View style={s.nameRow}>
+            <Text style={s.kicker}>YOUR TABLE NAME</Text>
+            <TextInput
+              accessibilityLabel="Online player name"
+              value={name}
+              onChangeText={setName}
+              maxLength={18}
+              style={s.nameInput}
+            />
+          </View>
+          <View style={[ui.panel, { marginTop: 20 }]}>
+            <Text style={[ui.title, { fontSize: 27 }]}>
+              Make room for friends.
+            </Text>
+            <Text style={ui.body}>
+              Open a table, send the code, and deal when everyone has taken a
+              seat.
+            </Text>
+            <Button
+              disabled={busy || !name.trim()}
+              title={busy ? "Pulling up a chair…" : "Create a private table"}
+              onPress={() => void run(() => enter(true))}
+            />
+          </View>
+          <View style={{ alignItems: "center", marginVertical: 22 }}>
+            <Text style={s.kicker}>OR TAKE A SEAT</Text>
+          </View>
           <TextInput
             accessibilityLabel="Six-letter room code"
             value={code}
@@ -242,38 +395,111 @@ export function RoomsScreen() {
             maxLength={6}
             autoCapitalize="characters"
             autoCorrect={false}
-            style={{
-              backgroundColor: C.background,
-              color: C.accentGold,
-              padding: 15,
-              borderRadius: 12,
-              fontSize: 21,
-              letterSpacing: 5,
-            }}
+            style={s.codeInput}
           />
           <Button
             secondary
             disabled={busy || code.length !== 6 || !name.trim()}
-            title="Join your friends →"
+            title="Join the table →"
             onPress={() => void run(() => enter(false))}
           />
-        </View>
+        </>
       )}
       {!!error && (
         <Text
           accessibilityRole="alert"
-          style={{ color: C.danger, marginVertical: 20, lineHeight: 22 }}
+          style={{ color: C.danger, lineHeight: 21, marginTop: 18 }}
         >
           {error}
         </Text>
       )}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push("/rules")}
-        style={{ paddingVertical: 22 }}
+      <Sheet
+        visible={confirmLeave}
+        onClose={() => setConfirmLeave(false)}
+        title="Leave your seat?"
       >
-        <Text style={ui.body}>Brush up on the rules ↗</Text>
-      </Pressable>
+        <Text style={ui.body}>
+          {view?.state?.status === "playing"
+            ? "Leaving forfeits your place in this match. The other players can carry on."
+            : "You can join a new table whenever you like."}
+          {isHost ? " Hosting passes to another seated player." : ""}
+        </Text>
+        <Button
+          title="Stay at the table"
+          onPress={() => setConfirmLeave(false)}
+        />
+        <Button
+          secondary
+          disabled={busy}
+          title="Leave table"
+          onPress={() =>
+            void run(async () => {
+              await leaveRoom(joined);
+              await AsyncStorage.removeItem(ROOM_KEY);
+              setConfirmLeave(false);
+              setJoined("");
+              setView(null);
+              wasWaiting.current = false;
+            })
+          }
+        />
+      </Sheet>
     </Page>
   );
 }
+const s = StyleSheet.create({
+  kicker: {
+    color: C.accentGold,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+  },
+  roomCode: {
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia",
+    }),
+    fontSize: 27,
+    letterSpacing: 3,
+    color: "#F2E8CC",
+  },
+  tableNote: { fontSize: 11, color: C.textSecondary },
+  lobbyAvatar: {
+    width: 37,
+    height: 37,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: C.surfaceBorder,
+    backgroundColor: "#182F27",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyAvatar: { borderStyle: "dashed", backgroundColor: C.background },
+  memberName: {
+    color: C.textPrimary,
+    fontSize: 11,
+    marginTop: 4,
+    marginBottom: 2,
+    maxWidth: 80,
+  },
+  nameRow: {
+    borderBottomWidth: 1,
+    borderColor: C.surfaceBorder,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  nameInput: { fontSize: 19, color: C.textPrimary, paddingVertical: 8 },
+  codeInput: {
+    backgroundColor: C.surface,
+    color: C.accentGold,
+    borderWidth: 1,
+    borderColor: C.surfaceBorder,
+    borderRadius: 12,
+    fontSize: 23,
+    letterSpacing: 5,
+    padding: 18,
+    textAlign: "center",
+    marginBottom: 12,
+  },
+});

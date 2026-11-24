@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   Pressable,
+  Platform,
   StyleSheet,
   useWindowDimensions,
 } from "react-native";
@@ -59,12 +60,12 @@ export function HomeScreen() {
         </View>
       </View>
       <LinearGradient colors={["#1D4C3B", "#0D2C24"]} style={s.hero}>
-        <Text style={s.heroKicker}>A LITTLE LUCK. A LOT OF STRATEGY.</Text>
+        <Text style={s.heroKicker}>THE 502 CARD CLUB</Text>
         <Text style={[s.logo, width < 360 && { fontSize: 45 }]}>
           five<Text style={{ color: C.accentGold }}>oh</Text>two
           <Text style={{ color: C.primary }}>.</Text>
         </Text>
-        <Text style={s.tagline}>Play your hand. Stay in the game.</Text>
+        <Text style={s.tagline}>Seven cards. One last player standing.</Text>
         <View style={s.cards}>
           <View
             style={{ transform: [{ rotate: "-18deg" }, { translateY: 12 }] }}
@@ -99,15 +100,15 @@ export function HomeScreen() {
           </View>
         </View>
         <View style={s.heroFooter}>
-          <Text style={s.heroFootText}>7 CARDS TO START</Text>
-          <Text style={s.heroFootText}>∞ WAYS TO WIN</Text>
+          <Text style={s.heroFootText}>MATCH · DRAW · SURVIVE</Text>
+          <Text style={s.heroFootText}>2—6 PLAYERS</Text>
         </View>
       </LinearGradient>
       <View style={[ui.row, { marginVertical: 22 }]}>
         <View>
-          <Text style={[ui.title, { fontSize: 25 }]}>Take a seat</Text>
+          <Text style={[ui.title, { fontSize: 25 }]}>Your next hand</Text>
           <Text style={[ui.body, { fontSize: 13 }]}>
-            Last player standing takes the crown.
+            Solo practice or a table with friends.
           </Text>
         </View>
         <Text style={{ fontSize: 26, color: C.accentGold }}>♔</Text>
@@ -264,9 +265,14 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   logo: {
-    fontSize: 59,
-    fontWeight: "900",
-    letterSpacing: -4,
+    fontSize: 56,
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia",
+    }),
+    fontWeight: "500",
+    letterSpacing: -3,
     color: C.textPrimary,
     marginTop: 8,
   },

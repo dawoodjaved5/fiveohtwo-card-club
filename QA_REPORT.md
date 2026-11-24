@@ -4,7 +4,7 @@ Checked November 24, 2026.
 
 ## Automated game checks
 
-`npm test`: **14 checks passed**, including 500 reproducible complete matches at 2–6 players, with **87,547 simulated turns**. After every action the tests verify exactly 52 unique cards remain across hands, deck and discards. Fixed cases cover scoring, neutral openers, invalid actions, drawing, Jack declarations, 2 stacks, Ace attacks, answerable skips, instant finishes, final-card penalties, elimination, discard recycling and damaged saved data.
+`npm test`: **15 checks passed**, including 500 reproducible complete matches at 2–6 players, with **87,547 simulated turns**. After every action the tests verify exactly 52 unique cards remain across hands, deck and discards. Fixed cases cover scoring, neutral openers, invalid actions, drawing, Jack declarations, 2 stacks, Ace attacks, answerable skips, instant finishes, final-card penalties, elimination, discard recycling and damaged saved data.
 
 ## Project checks
 
@@ -29,7 +29,7 @@ Auth, Firestore and Functions emulators, disposable project `demo-fiveohtwo`. Pa
 - Server-driven legal actions complete a match and save results for both participants.
 - Guest forfeit and host room closure.
 
-This verifies the implementation locally. **No production Firebase project has been configured or deployed yet.**
+This verifies the implementation locally. **Production Firebase auth/history is now configured and verified. Room functions remain undeployed: Firebase requires Blaze, and the owner chose local-only room testing.**
 
 ## UI verification
 
@@ -44,11 +44,20 @@ Actual browser interaction at 390 × 844:
 - Deep-linked/reloaded screens fall back home when no previous stack entry exists.
 - Unconfigured lounge shows an honest unavailable state and allows solo play.
 
-The browser’s viewport override did not change its actual 390 × 844 surface, so smaller-device screenshots are not claimed. The source includes wrapping layouts, horizontal hands, scrollable pages/modals, and a smaller home wordmark below 360 pixels; those still need native device coverage.
+Additional checks for the redesigned table: actual 390 × 844 and 320 × 568 browser viewports, reachable controls on the smaller phone, and no document-level horizontal overflow. Native device coverage remains required.
 
 ## Owner verification still required
 
-- Connect Firebase, deploy rules (and functions for rooms), then verify the cloud history bonus and online play on independent devices.
+- Live Firebase auth/history and private access are verified. For live rooms, enable Blaze and deploy the functions only if the owner later chooses that option; current room coverage is emulator-only.
 - Install/run on the actual native demo device; verify Lottie, safe areas, Android back navigation, background/resume and offline launch.
 - Capture native screenshots and a screen recording using that build.
 - Complete the rubric’s names, registration numbers and honest self-assessment. Instructor marks remain blank.
+
+## Redesign and Firebase follow-up
+
+- Circular/oval seating, stable fan, wood/felt table, pip-based card faces and warm gold controls.
+- Animated initial deals, own-hand throws, remote throws and draw-to-seat movement derive from confirmed game state. New cards stay hidden in the hand until their flight completes. Reduced-motion preference is respected.
+- Real two-origin local room UI test: create/join, both users ready, automatic game entry, private different hands, synchronized play, Jack declaration, and draws.
+- Expanded emulator suite passed readiness checks, host-only rematches, fresh scores/IDs, host transfer, version conflicts and existing room/game checks.
+- Live project `oh2-32eeb`: anonymous sign-in, own-history read, unrelated-user read rejection, genuine completed bot-match write/readback in a separate anonymous verification account all passed.
+- Room deployment blocked by Spark/Blaze restriction. Owner explicitly chose not to upgrade, so no live online-room claim is made.

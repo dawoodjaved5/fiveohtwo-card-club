@@ -30,11 +30,13 @@ Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. 
 | `src/utils/deck.ts` | Standard 52-card deck, Fisher–Yates shuffle, suit labels and suit-aware scoring. `Math.random` is sufficient for a casual solo deck; it is not cryptographic. |
 | `src/game/rules.ts` | Legal-card checks, pending-attack precedence, round scoring, winner protection, elimination and standings. |
 | `src/game/gameEngine.ts` | Pure state transitions: deal, play, draw/accept skip, next round, final-card attack, discard recycling and round/match completion. Invalid actions return the original state. |
+| `src/game/tablePresentation.ts` | Seat order, normalized positions, stable hand sorting and deriving card travel from confirmed state changes. |
 | `src/game/validation.ts` | Validates saved tables and card conservation before restoring untrusted device data. |
 | `src/game/botAI.ts` | Chooses only legal moves; prefers 7♥ and shedding high-penalty cards. Chooses a Jack suit based on its remaining hand. It does not inspect opponents’ hands. |
 | `src/constants/theme.ts` | Shared original green, cream and gold design tokens. |
 | `src/components/ui.tsx` | Reusable mobile page, button, heading and scrollable modal sheet. Accessibility roles and disabled states. |
 | `src/components/Celebration.tsx` / `Celebration.web.tsx` | Native Lottie result animation and a browser animation that works without a CDN. |
+| `src/components/TableScene.tsx` | Oval table geometry, seated avatars, fanned hand, confirmed-state card flights and reduced-motion handling. Animation never changes game rules. |
 | `src/components/CardComponent.tsx` | Card front/back, rank/suit, special-card badges, selection and legal-move highlight. It does not decide game rules. |
 | `src/components/SuitPickerModal.tsx` | Requires a suit before a Jack can be played. |
 | `src/screens/HomeScreen.tsx` | Player setup, 2–6 seats, solo/friends choice, saved-table resume and links. |
@@ -52,6 +54,7 @@ Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. 
 | `functions/package.json` / lock / `tsconfig.json` | Separate Node server dependencies and build output. App libraries never bundle the Admin SDK. |
 | `firebase.json` / `firestore.rules` | Backend deployment/emulator settings and access control. Clients cannot read the authoritative full room or write room snapshots. |
 | `scripts/create-brand.py` | Reproduces original launcher artwork with geometric cards and type using Pillow. |
+| `scripts/check-firebase.cjs` / `scripts/start-local-rooms.cjs` | Live Firebase auth/privacy verification and emulator-only browser launch. |
 | `scripts/test-engine.cjs` | Edge cases plus reproducible full-match simulations; checks 52-card conservation and turn/score behavior. |
 | `scripts/test-rooms.cjs` | Disposable emulator tests of actual authenticated callable requests, private views, rules, concurrency and cloud results. |
 | `assets/celebration.json` | Lottie animation played at match completion. Explain its integration and show `lottie-react-native` in `package.json`. |
@@ -79,7 +82,7 @@ Firebase configuration alone is not a backend deployment. Online rooms require t
 
 The full room is server-only. Firestore transactions enforce a version number so two simultaneous requests cannot both consume the same turn. The server publishes a separate view for each participant; opponents’ cards and the draw deck become opaque backs. Client-supplied solo results are personal history, not a trusted public leaderboard.
 
-Private-room limitations to mention if asked: no automatic timeout/forfeit for disconnected players, no competitive anti-cheat shuffle, no account recovery, no production rate-limiting/retention service. A host who explicitly leaves closes the table. These do not change the card rules.
+Private-room limitations to mention if asked: no automatic timeout/forfeit for disconnected players, no competitive anti-cheat shuffle, no account recovery, no production rate-limiting/retention service. Hosting transfers when the host leaves. The last departure closes the table. These do not change the card rules.
 
 ## Practice questions
 
@@ -91,3 +94,9 @@ Private-room limitations to mention if asked: no automatic timeout/forfeit for d
 - How do you prevent duplicate cards? Never manufacture a new deck mid-round; recycle only discards other than the top.
 - How do you prevent double taps? The pure engine checks turns, and online transactions reject stale versions.
 - Which animation package is present? Lottie React Native for the result animation, plus React Native Animated for card arrival.
+
+## The card animation boundary
+
+`cardTravels(before, after)` compares confirmed state snapshots. A changed discard animates a play from its actor's seat (or your hand) to the pile. Increased hand counts animate draws from the deck to that seat. A fresh round deals seven cards around the table. Draw flight data carries card IDs, never an opponent's hidden card face. Loading a saved mid-round table does not pretend to deal a new round.
+
+`TableScene` calculates the same anchors for seats and travel, then uses native-driver transforms and opacity. While a flight is visible, local input and bot scheduling pause; the engine's confirmed state remains authoritative. Reduce Motion removes the large travel animation. Hand sorting stays stable by suit/rank rather than rearranging every time a new card becomes playable.

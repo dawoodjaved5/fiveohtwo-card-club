@@ -2,6 +2,7 @@ import React from "react";
 import {
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -117,7 +118,12 @@ export const ui = StyleSheet.create({
   },
   title: {
     fontSize: 36,
-    fontWeight: "800",
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "Georgia",
+    }),
+    fontWeight: "600",
     color: C.textPrimary,
     letterSpacing: -1.2,
   },
@@ -139,7 +145,7 @@ export const ui = StyleSheet.create({
   button: {
     minHeight: 54,
     backgroundColor: C.primary,
-    borderRadius: 15,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     padding: 14,

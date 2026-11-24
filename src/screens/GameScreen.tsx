@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
   AppState,
   BackHandler,
   Pressable,
@@ -13,24 +12,22 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { LinearGradient } from "expo-linear-gradient";
+import { TableScene } from "../components/TableScene";
 import { Celebration } from "../components/Celebration";
 import { Card, GameAction, GameState, Suit } from "../types/game";
 import { applyAction, initNewMatch } from "../game/gameEngine";
 import { isRestorableMatch } from "../game/validation";
 import { decideBotMove } from "../game/botAI";
 import { getPlayerStandings, isCardPlayable } from "../game/rules";
-import { getCardPenalty, getSuitName, getSuitSymbol } from "../utils/deck";
 import {
   triggerCardPlayHaptic,
   triggerCardSelectHaptic,
   triggerRoundOverHaptic,
 } from "../utils/haptics";
-import { CardComponent } from "../components/CardComponent";
 import { Button, Sheet, ui } from "../components/ui";
 import { SuitPickerModal } from "../components/SuitPickerModal";
 import { saveMatchToFirebase, getUserId } from "../services/firebase";
-import { roomAction, RoomView, watchRoom } from "../services/rooms";
+import { roomAction, RoomView, watchRoom, roomError } from "../services/rooms";
 import { SESSION_KEY } from "./HomeScreen";
 import { COLORS as C } from "../constants/theme";
 
@@ -56,7 +53,7 @@ export function GameScreen() {
   const [saveStatus, setSaveStatus] = useState("");
   const saved = useRef(new Set<string>());
   const storageQueue = useRef(Promise.resolve());
-  const [deal] = useState(() => new Animated.Value(1));
+  const [motion, setMotion] = useState(false);
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
@@ -87,14 +84,14 @@ export function GameScreen() {
                   "This room has closed. Return to the lounge to play again.",
                 );
             },
-            (e) => setError(e.message),
+            (e) => setError(roomError(e)),
           );
         })
         .then((fn) => {
           if (live) unsubscribe = fn;
           else fn();
         })
-        .catch((e) => setError(e.message));
+        .catch((e) => setError(roomError(e)));
     } else {
       void (async () => {
         let initial: GameState | null = null;
@@ -146,6 +143,7 @@ export function GameScreen() {
       !focused ||
       !active ||
       panel ||
+      motion ||
       state.status !== "playing" ||
       !state.players[state.currentPlayerIndex].isBot
     )
@@ -160,16 +158,7 @@ export function GameScreen() {
       900,
     );
     return () => clearTimeout(timer);
-  }, [state, params.room, focused, active, panel]);
-  const topCardId = state?.discardPile.at(-1)?.id;
-  useEffect(() => {
-    deal.setValue(0);
-    Animated.timing(deal, {
-      toValue: 1,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [topCardId, state?.roundNumber, deal]);
+  }, [state, params.room, focused, active, panel, motion]);
   useEffect(() => {
     if (!state || state.status !== "game_over" || saved.current.has(state.id))
       return;
@@ -225,9 +214,7 @@ export function GameScreen() {
       try {
         await roomAction(params.room, room?.version ?? 0, action);
       } catch (e) {
-        setError(
-          e instanceof Error ? e.message : "Move failed. Please try again.",
-        );
+        setError(roomError(e));
       } finally {
         setBusy(false);
       }
@@ -265,6 +252,8 @@ export function GameScreen() {
     state.players[state.currentPlayerIndex].id === uid &&
     state.status === "playing" &&
     !room?.closed &&
+    !(params.room && room?.fromCache) &&
+    !motion &&
     !busy;
   const legal = (c: Card) =>
     isCardPlayable(
@@ -275,31 +264,30 @@ export function GameScreen() {
       state.penalty,
     );
   const playable = me.hand.filter(legal).length;
-  const hand = [...me.hand].sort(
-    (a, b) =>
-      Number(legal(b)) - Number(legal(a)) ||
-      a.suit.localeCompare(b.suit) ||
-      getCardPenalty(b) - getCardPenalty(a),
-  );
-  const status = me.eliminated
-    ? "You’re out this match. Stay to watch the final showdown."
-    : myTurn
-      ? state.penalty === "two"
-        ? `Stack a 2 or draw ${state.pendingDrawCount}.`
-        : state.penalty === "ace"
-          ? "Pass with an Ace or draw 5."
-          : state.penalty === "skip"
-            ? "Answer with an 8 or accept the skip."
-            : playable
-              ? "Your move. Pick a highlighted card."
-              : "No match? Draw one to end your turn."
-      : `${state.players[state.currentPlayerIndex].name} ${params.room ? "is choosing a move" : "is thinking"}…`;
+  const status =
+    params.room && room?.fromCache
+      ? "Reconnecting… Your hand is safe."
+      : motion
+        ? "Cards on the table…"
+        : me.eliminated
+          ? "You’re out this match. Stay to watch the final showdown."
+          : myTurn
+            ? state.penalty === "two"
+              ? `Stack a 2 or draw ${state.pendingDrawCount}.`
+              : state.penalty === "ace"
+                ? "Pass with an Ace or draw 5."
+                : state.penalty === "skip"
+                  ? "Answer with an 8 or accept the skip."
+                  : playable
+                    ? "Your move. Pick a highlighted card."
+                    : "No match? Draw one to end your turn."
+            : `${state.players[state.currentPlayerIndex].name} ${params.room ? "is choosing a move" : "is thinking"}…`;
   const play = () => {
     if (!selected || !myTurn || !legal(selected)) return;
     if (selected.rank === "J") setPickSuit(true);
     else void act({ type: "play", cardId: selected.id });
   };
-  const over = state.status !== "playing";
+  const over = state.status !== "playing" && !motion;
   return (
     <SafeAreaView style={ui.safe}>
       <ScrollView
@@ -332,193 +320,41 @@ export function GameScreen() {
             <Text style={s.icon}>≡</Text>
           </Pressable>
         </View>
-        <View style={s.opponents}>
-          {state.players
-            .filter((p) => p.id !== uid)
-            .map((p) => (
-              <View
-                key={p.id}
-                style={[
-                  s.seat,
-                  state.players[state.currentPlayerIndex].id === p.id &&
-                    !over &&
-                    s.activeSeat,
-                  p.eliminated && { opacity: 0.4 },
-                ]}
-              >
-                <View style={s.avatar}>
-                  <Text style={{ color: C.accentGold, fontSize: 22 }}>
-                    {p.avatar}
-                  </Text>
-                </View>
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text numberOfLines={1} style={s.seatName}>
-                    {p.name}
-                  </Text>
-                  <Text style={s.seatDetail}>
-                    {p.eliminated ? "OUT" : `${p.hand.length} cards`} ·{" "}
-                    {p.totalScore} pts
-                  </Text>
-                </View>
-                {!p.eliminated && p.hand.length === 1 && (
-                  <Text style={{ color: C.accentGold, fontSize: 10 }}>
-                    LAST!
-                  </Text>
-                )}
-              </View>
-            ))}
-        </View>
-        <LinearGradient
-          colors={["#1B5140", "#10392F", "#0D3028"]}
-          style={s.table}
-        >
-          <View style={s.innerTable}>
-            <View style={ui.row}>
-              <Text style={s.tableLabel}>
-                FIVE<Text style={{ color: C.accentGold }}>OHTWO</Text> · CARD
-                CLUB
-              </Text>
-              <Text style={s.tableLabel}>↻</Text>
-            </View>
-            <View style={s.piles}>
-              <View style={{ alignItems: "center", gap: 12 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    state.penalty === "skip" ? "Accept skip" : "Draw cards"
-                  }
-                  disabled={!myTurn}
-                  onPress={() => void act({ type: "draw" })}
-                  style={{ transform: [{ rotate: "-7deg" }] }}
-                >
-                  <CardComponent isFaceDown size="lg" />
-                </Pressable>
-                <Text style={s.pileLabel}>{state.deck.length} IN THE DECK</Text>
-              </View>
-              <Text style={{ color: "#FFFFFF30", fontSize: 22 }}>→</Text>
-              <Animated.View
-                style={{
-                  alignItems: "center",
-                  gap: 12,
-                  opacity: deal,
-                  transform: [
-                    {
-                      translateY: deal.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-12, 0],
-                      }),
-                    },
-                    { rotate: "6deg" },
-                  ],
-                }}
-              >
-                <CardComponent card={state.discardPile.at(-1)} size="lg" />
-                <Text style={s.pileLabel}>TOP CARD</Text>
-              </Animated.View>
-            </View>
-            <View style={s.suitBadge}>
-              <Text style={{ color: C.accentGold, fontWeight: "800" }}>
-                {getSuitSymbol(state.activeSuit)}{" "}
-                {getSuitName(state.activeSuit).toUpperCase()}
-              </Text>
-              {state.penalty && (
-                <Text
-                  style={{ color: C.danger, fontWeight: "800", fontSize: 12 }}
-                >
-                  {" "}
-                  {state.penalty === "skip"
-                    ? "SKIP PENDING"
-                    : `+${state.pendingDrawCount} PENDING`}
-                </Text>
-              )}
-            </View>
-          </View>
-        </LinearGradient>
-        <View style={[s.turnBanner, myTurn && { borderColor: C.primary }]}>
-          <View
-            style={[
-              s.dot,
-              { backgroundColor: myTurn ? C.primary : C.accentGold },
-            ]}
-          />
-          <Text
-            accessibilityLiveRegion="polite"
-            style={{
-              color: myTurn ? C.primary : C.textSecondary,
-              fontSize: 13,
-              fontWeight: "600",
-              flex: 1,
-            }}
-          >
-            {status}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Show move history"
-          onPress={() => setPanel("log")}
-          style={{ paddingVertical: 10 }}
-        >
-          <Text
-            numberOfLines={2}
-            style={[ui.body, { fontSize: 11, lineHeight: 17 }]}
-          >
-            {state.statusMessage} ↗
-          </Text>
-        </Pressable>
+        <TableScene
+          state={state}
+          meId={uid}
+          selected={selected}
+          myTurn={myTurn}
+          status={status}
+          legal={legal}
+          onSelect={(card) => {
+            triggerCardSelectHaptic();
+            setSelected(selected?.id === card.id ? null : card);
+          }}
+          onDraw={() => void act({ type: "draw" })}
+          onMotion={setMotion}
+        />
         {!!error && (
           <Text
             accessibilityRole="alert"
-            style={{ color: C.danger, marginBottom: 10, fontSize: 13 }}
+            style={{ color: C.danger, paddingVertical: 8 }}
           >
             {error}
           </Text>
         )}
-        <View style={[ui.row, { marginTop: 4 }]}>
-          <Text style={ui.eyebrow}>
-            {me.name.toUpperCase()}’S HAND{" "}
-            <Text style={{ color: C.textPrimary }}>· {me.hand.length}</Text>
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setPanel("scores")}
-          >
-            <Text
-              style={{ color: C.accentGold, fontSize: 12, fontWeight: "700" }}
-            >
-              {me.totalScore} / 502 pts
-            </Text>
-          </Pressable>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator
-          contentContainerStyle={s.hand}
-          style={{ flexGrow: 0 }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Show move history"
+          onPress={() => setPanel("log")}
+          style={{ paddingVertical: 9 }}
         >
-          {hand.map((card) => (
-            <View key={card.id} style={{ marginRight: 9 }}>
-              <CardComponent
-                card={card}
-                size="lg"
-                isPlayable={myTurn && legal(card)}
-                isSelected={selected?.id === card.id}
-                disabled={!myTurn || !legal(card)}
-                onPress={() => {
-                  triggerCardSelectHaptic();
-                  setSelected(selected?.id === card.id ? null : card);
-                }}
-              />
-            </View>
-          ))}
-        </ScrollView>
-        <Text style={s.hint}>
-          {selected
-            ? `${selected.rank}${getSuitSymbol(selected.suit)} · ${getCardPenalty(selected)} penalty points${selected.rank === "7" && selected.suit === "hearts" ? " · Ends the round!" : ""}`
-            : me.eliminated
-              ? "Your next chance is a new match."
-              : "Swipe your hand to see every card · play one card per turn"}
-        </Text>
+          <Text
+            numberOfLines={1}
+            style={{ fontSize: 10, color: C.textMuted, textAlign: "center" }}
+          >
+            {state.statusMessage} ↗
+          </Text>
+        </Pressable>
         <View style={[ui.row, { marginTop: 15 }]}>
           <View style={{ flex: 1 }}>
             <Button
@@ -776,9 +612,16 @@ export function GameScreen() {
                   ? "Result saved to your cloud scorebook."
                   : saveStatus || "Saving your result…"}
               </Text>
-              {!params.room && (
+              {(!params.room || room?.hostId === uid) && (
                 <Button
-                  title="Play again  ↻"
+                  disabled={
+                    !!params.room && ((room?.members.length ?? 0) < 2 || busy)
+                  }
+                  title={
+                    params.room && (room?.members.length ?? 0) < 2
+                      ? "Two players needed for a rematch"
+                      : "Deal a rematch  ↻"
+                  }
                   onPress={() => void act({ type: "restart" })}
                 />
               )}
@@ -796,7 +639,7 @@ export function GameScreen() {
 }
 const s = StyleSheet.create({
   page: {
-    padding: 18,
+    padding: 14,
     paddingBottom: 28,
     width: "100%",
     maxWidth: 620,
@@ -807,7 +650,7 @@ const s = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: C.surface,
+    backgroundColor: "#152B25",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -815,101 +658,7 @@ const s = StyleSheet.create({
   },
   icon: { fontSize: 23, color: C.textSecondary },
   round: { fontSize: 20, color: C.textPrimary, fontWeight: "800" },
-  opponents: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginVertical: 18,
-  },
-  seat: {
-    flexGrow: 1,
-    flexBasis: "30%",
-    minWidth: 95,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 9,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: C.surfaceBorder,
-    backgroundColor: C.surface,
-    gap: 7,
-  },
-  activeSeat: { borderColor: C.accentGold, backgroundColor: "#243F2E" },
-  avatar: {
-    width: 30,
-    height: 34,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  seatName: { fontSize: 12, color: C.textPrimary, fontWeight: "700" },
   seatDetail: { fontSize: 10, color: C.textSecondary },
-  table: {
-    borderRadius: 36,
-    padding: 10,
-    borderWidth: 2,
-    borderColor: "#315B46",
-    minHeight: 270,
-    justifyContent: "center",
-    flex: 1,
-  },
-  innerTable: {
-    borderWidth: 1,
-    borderColor: "#8BA87835",
-    borderRadius: 27,
-    padding: 17,
-    flex: 1,
-    justifyContent: "space-between",
-    gap: 22,
-  },
-  tableLabel: {
-    fontSize: 8,
-    letterSpacing: 1.6,
-    fontWeight: "800",
-    color: "#B8C6AB80",
-  },
-  piles: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 24,
-    paddingTop: 8,
-  },
-  pileLabel: {
-    color: "#B5CBB7",
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  suitBadge: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignSelf: "center",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#06271E",
-    borderRadius: 20,
-    paddingVertical: 9,
-    paddingHorizontal: 15,
-  },
-  turnBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderWidth: 1,
-    borderColor: C.surfaceBorder,
-    borderRadius: 13,
-    padding: 13,
-    marginTop: 15,
-    backgroundColor: C.surface,
-  },
-  dot: { height: 6, width: 6, borderRadius: 3 },
-  hand: { paddingTop: 24, paddingBottom: 12, paddingHorizontal: 3 },
-  hint: {
-    fontSize: 10,
-    color: C.textMuted,
-    textAlign: "center",
-    lineHeight: 16,
-  },
   progress: {
     height: 4,
     borderRadius: 4,
