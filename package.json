@@ -21,6 +21,7 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@expo/ngrok": "^4.1.3",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
@@ -28,16 +29,18 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "start": "expo start --go",
+    "android": "expo start --go --android",
+    "ios": "expo start --go --ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-engine.cjs",
     "test:rooms": "npm --prefix functions run build && npx firebase-tools emulators:exec --project demo-fiveohtwo --only auth,firestore,functions \"node scripts/test-rooms.cjs\"",
     "rooms:emulators": "npm --prefix functions run build && npx firebase-tools emulators:start --project demo-fiveohtwo --only auth,firestore,functions",
-    "web:rooms": "node scripts/start-local-rooms.cjs"
+    "web:rooms": "node scripts/start-local-rooms.cjs",
+    "start:lan": "expo start --go --lan --clear",
+    "start:tunnel": "expo start --go --tunnel --clear"
   },
   "private": true,
   "engines": {
@@ -47,6 +50,9 @@
     "@grpc/grpc-js": "^1.14.7",
     "@expo/fingerprint": {
       "minimatch": "^11.0.9"
+    },
+    "@expo/ngrok": {
+      "uuid": "^11.1.1"
     }
   }
 }

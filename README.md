@@ -11,7 +11,7 @@ npm ci
 npx expo start
 ```
 
-Scan the QR code using a compatible Expo Go on iOS or Android. For a browser preview: `npm run web`. This project uses Expo SDK 58; install an Expo Go/development build that supports this SDK. Routes live in `src/app/` and use Expo Router.
+Scan the QR code using a compatible Expo Go on iOS or Android. `npm start` explicitly selects Expo Go; `npm run start:lan` also clears the cache. For an iPhone request timeout, see [EXPO_GO_TROUBLESHOOTING.md](EXPO_GO_TROUBLESHOOTING.md). For a browser preview: `npm run web`. This project uses Expo SDK 58; install an Expo Go/development build that supports this SDK. Routes live in `src/app/` and use Expo Router.
 
 ## What you can play
 

@@ -77,7 +77,7 @@ export function CardComponent({
       toValue: isSelected ? -18 : 0,
       friction: 7,
       tension: 160,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     });
     a.start();
     return () => a.stop();

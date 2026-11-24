@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -61,7 +62,7 @@ function FlyingCard({
         toValue: 1,
         duration: reduced ? 1 : travel.kind === "play" ? 430 : 350,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     ]);
     animation.start(({ finished }) => {

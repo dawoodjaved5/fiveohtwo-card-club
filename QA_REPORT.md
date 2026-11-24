@@ -61,3 +61,9 @@ Additional checks for the redesigned table: actual 390 × 844 and 320 × 568 bro
 - Expanded emulator suite passed readiness checks, host-only rematches, fresh scores/IDs, host transfer, version conflicts and existing room/game checks.
 - Live project `oh2-32eeb`: anonymous sign-in, own-history read, unrelated-user read rejection, genuine completed bot-match write/readback in a separate anonymous verification account all passed.
 - Room deployment blocked by Spark/Blaze restriction. Owner explicitly chose not to upgrade, so no live online-room claim is made.
+
+## Physical iPhone startup follow-up
+
+The owner reported Expo Go “request timed out.” Metro was correctly in Expo Go mode and served SDK 58 manifests plus successful Android/iOS development bundles. An explicitly approved temporary Expo tunnel bypassed the LAN problem. The owner confirmed **the game opens on the physical iPhone** through the new QR code. Full native gameplay coverage remains separate from this startup confirmation.
+
+Launch scripts now force `--go`, with explicit LAN/cache-clear and tunnel commands. Browser animations use the JS driver; iOS/Android retain the native driver. The official tunnel helper is a dev-only dependency with a scoped patched UUID dependency, retaining its v4 API. Dependency installation reported zero known vulnerabilities after that patch. See `EXPO_GO_TROUBLESHOOTING.md`.

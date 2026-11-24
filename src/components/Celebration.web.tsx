@@ -7,7 +7,7 @@ export function Celebration() {
   useEffect(() => {
     Animated.spring(scale, {
       toValue: 1,
-      useNativeDriver: true,
+      useNativeDriver: false,
       friction: 4,
     }).start();
   }, [scale]);
