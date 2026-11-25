@@ -19,7 +19,7 @@ Scan the QR code using a compatible Expo Go on iOS or Android. `npm start` expli
 - Exactly one card per move; drawing ends the turn.
 - Stacking 2s, passed five-card Ace attacks, answerable skips, wild Jacks and the 7♥ instant finish.
 - Correct suit-dependent penalties, multi-round elimination, winner protection and replay.
-- Players seated around an oval felt table, fanned hands, traditional pip cards, and animated deals, throws and draws.
+- Players seated around an oval felt table, spaced, scrollable hands, traditional pip cards, and animated deals, throws and draws.
 - Scoreboard, move log, card-effect hints, reduced-motion support and Lottie victory animation.
 - Automatic solo-table resume and completed-match history persisted on the device.
 - Verified live Firebase history sync. Private rooms include readiness, automatic entry, reconnect views, host transfer and host-controlled rematches.
@@ -48,6 +48,7 @@ The pure-engine suite includes fixed edge cases and 500 deterministic complete m
 - [FIREBASE_SETUP.md](FIREBASE_SETUP.md): Firebase history, authentication and rules.
 - [CLOUDFLARE_SETUP.md](CLOUDFLARE_SETUP.md): free room deployment, local development and multiplayer tests.
 - [VIVA_GUIDE.md](VIVA_GUIDE.md): file map and code walkthrough.
+- [RULES_AUDIT.md](RULES_AUDIT.md): drawn-Jack verification, 17 engine checks and mobile readability changes.
 - [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md): evidence, build commands and demo sequence.
 - `eas.json`: development, preview APK and production build profiles. EAS account/project setup and a device test are still required before distributing a build.
 

@@ -10,7 +10,7 @@ export const RULE_SECTIONS = [
   ],
   [
     "02  /  YOUR MOVE",
-    "Each player starts with 7 cards. Play exactly ONE card matching the top card’s suit or rank, or draw one. Drawing ends your turn immediately, even if the new card is playable. You may draw even with a legal card. There is no reverse card.",
+    "Each player starts with 7 cards. Play exactly ONE card matching the top card’s suit or rank, or draw one. Drawing ends your turn immediately, even if the new card is playable. A drawn Jack also waits until your next turn. You may draw even with a legal card. There is no reverse card.",
   ],
   [
     "J  /  CHOOSE A SUIT",

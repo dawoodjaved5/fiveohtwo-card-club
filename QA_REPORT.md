@@ -79,3 +79,11 @@ Launch scripts now force `--go`, with explicit LAN/cache-clear and tunnel comman
 - A disconnected player holds their seat; there is deliberately no automatic timer or bot takeover. Clearing anonymous app data loses that identity. Rooms expire after 24 hours; latest 100 online receipts are retained per user.
 
 Live app evidence is saved in `submission/cloudflare/`: two-player readiness, card play/draw, and state recovery after reload at a phone-sized browser viewport.
+
+## Mobile readability and rule audit — November 25, 2026
+
+The reported drawn Jack was verified against the reference and reproduced deterministically: drawing ends the turn; the Jack becomes playable on the next normal turn. No gameplay rule change was needed. The suite now has 17 checks, including a drawn-Jack regression and real in-hand wild-card rejection under all three attacks; the 500-match simulation still covers 87,547 turns. See `RULES_AUDIT.md`.
+
+Opponent statistics, gold PLAY/READY markers, hand spacing, turn instructions, card edges and fixed bottom controls were updated. Responsive browser evidence is in `submission/mobile-polish/`; native visual appearance still requires the owner's Expo Go reload/device check.
+
+Final validation for this update: `npm test` (17 checks / 500 matches), `npm run lint`, app and Worker typechecks, and both iOS/Android Hermes exports passed. The final phone layouts were visually checked at 375×667 and 390×844, and desktop at 1024×900; selection at the end of a scrolled hand and Jack suit declaration were exercised through the UI.

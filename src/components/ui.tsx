@@ -12,11 +12,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS as C } from "../constants/theme";
 export function Button({
   title,
+  subtitle,
   onPress,
   secondary = false,
   disabled = false,
 }: {
   title: string;
+  subtitle?: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
@@ -37,6 +39,18 @@ export function Button({
       <Text style={[ui.buttonText, secondary && { color: C.textPrimary }]}>
         {title}
       </Text>
+      {!!subtitle && (
+        <Text
+          style={{
+            fontSize: 11,
+            color: secondary ? C.textSecondary : "#2D3D29",
+            marginTop: 3,
+            textAlign: "center",
+          }}
+        >
+          {subtitle}
+        </Text>
+      )}
     </Pressable>
   );
 }

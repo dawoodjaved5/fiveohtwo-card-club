@@ -362,34 +362,48 @@ export function GameScreen() {
             {state.statusMessage} ↗
           </Text>
         </Pressable>
-        <View style={[ui.row, { marginTop: 15 }]}>
-          <View style={{ flex: 1 }}>
-            <Button
-              secondary
-              disabled={!myTurn}
-              title={
-                state.penalty === "skip"
-                  ? "Accept skip"
-                  : `Draw ${state.pendingDrawCount || 1}`
-              }
-              onPress={() => void act({ type: "draw" })}
-            />
-          </View>
-          <View style={{ flex: 1.4 }}>
-            <Button
-              disabled={!myTurn || !selected}
-              title={
-                busy
-                  ? "Sending…"
-                  : selected
-                    ? "Play this card  ↑"
-                    : "Choose a card"
-              }
-              onPress={play}
-            />
-          </View>
-        </View>
       </ScrollView>
+      <View style={[ui.row, s.actionBar]}>
+        <View style={{ flex: 1 }}>
+          <Button
+            secondary
+            subtitle={
+              state.penalty === "skip" ? "No cards drawn" : "Ends your turn"
+            }
+            disabled={!myTurn}
+            title={
+              state.penalty === "skip"
+                ? "Accept skip"
+                : `Draw ${state.pendingDrawCount || 1}`
+            }
+            onPress={() => void act({ type: "draw" })}
+          />
+        </View>
+        <View style={{ flex: 1.4 }}>
+          <Button
+            disabled={!myTurn || !selected}
+            subtitle={
+              busy
+                ? "Confirming your move"
+                : !myTurn
+                  ? "Wait for your turn"
+                  : selected?.rank === "J"
+                    ? "Choose the next suit"
+                    : selected
+                      ? "Send to the table"
+                      : "Select a gold PLAY card"
+            }
+            title={
+              busy
+                ? "Sending…"
+                : selected
+                  ? "Play this card  ↑"
+                  : "Choose a card"
+            }
+            onPress={play}
+          />
+        </View>
+      </View>
       <SuitPickerModal
         visible={pickSuit}
         onCancel={() => setPickSuit(false)}
@@ -643,6 +657,16 @@ export function GameScreen() {
   );
 }
 const s = StyleSheet.create({
+  actionBar: {
+    width: "100%",
+    maxWidth: 620,
+    alignSelf: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#334C3D",
+    backgroundColor: C.background,
+  },
   page: {
     padding: 14,
     paddingBottom: 28,

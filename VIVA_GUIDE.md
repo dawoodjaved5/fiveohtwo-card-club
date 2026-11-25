@@ -110,3 +110,7 @@ Cloudflare verifies Firebase ID tokens, serializes room moves, stores state befo
 | `scripts/test-cloudflare-rooms.cjs` | Local two-player protocol, privacy, match completion, concurrency and lifecycle tests. |
 | `scripts/check-cloudflare.cjs` | Live deployment and Firestore smoke test in separate diagnostic accounts. |
 | `CLOUDFLARE_SETUP.md` | Hosting, deployment, local development, limitations and test commands. |
+
+## November 25 mobile readability update
+
+`TableScene.tsx` places opponent statistics beside the portrait, computes a readable scrollable hand, measures its position for card-flight origins, and displays the turn panel. `CardComponent.tsx` uses PLAY/READY badges and whole-point gold borders; phone hands are upright to reduce transformed-edge artifacts. `GameScreen.tsx` keeps action buttons outside the scrolling table so they remain reachable on short phones. The shared `Button` accepts an optional subtitle. `RulesScreen.tsx` explicitly explains that drawing a Jack still ends the turn. No game rules or server protocol changed. `RULES_AUDIT.md` documents the verification, and the engine suite now includes a drawn-Jack regression and wild-card penalty-response cases.

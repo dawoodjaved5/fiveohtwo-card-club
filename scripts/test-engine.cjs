@@ -108,6 +108,54 @@ try {
     assert.equal(E.drawTurn(next, 0), next);
     conserve(next);
   });
+  test("A drawn Jack waits until the next turn, then stays wild", () => {
+    let s = table([[card("4", "spades")], [card("5")]]);
+    const jack = card("J", "hearts");
+    s.deck = [...s.deck.filter((c) => c.id !== jack.id), jack];
+    s = E.drawTurn(s, 0);
+    assert.ok(s.players[0].hand.some((c) => c.id === jack.id));
+    assert.equal(s.currentPlayerIndex, 1);
+    assert.equal(
+      E.applyAction(s, 0, { type: "play", cardId: jack.id, suit: "diamonds" }),
+      s,
+    );
+    s = E.drawTurn(s, 1);
+    const played = E.applyAction(s, 0, {
+      type: "play",
+      cardId: jack.id,
+      suit: "diamonds",
+    });
+    assert.equal(played.discardPile.at(-1).id, jack.id);
+    assert.equal(played.activeSuit, "diamonds");
+    conserve(played);
+  });
+  test("Wild cards in hand cannot cancel any attack; the matching response can", () => {
+    for (const [attack, response, top] of [
+      [card("2"), card("2", "diamonds"), card("9")],
+      [card("A", "spades"), card("A", "hearts"), card("9", "spades")],
+      [card("8"), card("8", "diamonds"), card("9")],
+    ]) {
+      let s = table(
+        [
+          [attack, card("3")],
+          [
+            card("J", "hearts"),
+            card("7", "hearts"),
+            response,
+            card("5", "diamonds"),
+          ],
+        ],
+        top,
+      );
+      s = play(s, attack);
+      assert.equal(play(s, card("J", "hearts"), "diamonds"), s);
+      assert.equal(play(s, card("7", "hearts")), s);
+      const answered = play(s, response);
+      assert.equal(answered.discardPile.at(-1).id, response.id);
+      assert.equal(answered.currentPlayerIndex, 0);
+      conserve(answered);
+    }
+  });
   test("Tens do not reverse; Jack requires declaration and locks the suit", () => {
     let s = table([[card("10"), card("J")], [card("5")], [card("6")]]);
     s = play(s, card("10"));

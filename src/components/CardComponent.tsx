@@ -10,12 +10,12 @@ import {
 } from "react-native";
 import { Card } from "../types/game";
 import { getSuitSymbol } from "../utils/deck";
-import { COLORS as C } from "../constants/theme";
 interface Props {
   card?: Card;
   isFaceDown?: boolean;
   isSelected?: boolean;
   isPlayable?: boolean;
+  isMuted?: boolean;
   disabled?: boolean;
   onPress?: () => void;
   style?: ViewStyle;
@@ -60,6 +60,7 @@ export function CardComponent({
   isFaceDown = false,
   isSelected = false,
   isPlayable = false,
+  isMuted = false,
   disabled = false,
   onPress,
   style,
@@ -74,14 +75,14 @@ export function CardComponent({
   useEffect(() => {
     if (isFaceDown) return;
     const a = Animated.spring(lift, {
-      toValue: isSelected ? -18 : 0,
+      toValue: isSelected ? -18 : isPlayable ? -6 : 0,
       friction: 7,
       tension: 160,
       useNativeDriver: Platform.OS !== "web",
     });
     a.start();
     return () => a.stop();
-  }, [isSelected, isFaceDown, lift]);
+  }, [isSelected, isPlayable, isFaceDown, lift]);
   if (isFaceDown || !card)
     return (
       <View style={[s.card, s.back, { width: dims.w, height: dims.h }, style]}>
@@ -123,7 +124,7 @@ export function CardComponent({
           { width: dims.w, height: dims.h },
           isPlayable && s.playable,
           isSelected && s.selected,
-          disabled && onPress && { opacity: 0.86 },
+          isMuted && { backgroundColor: "#B7C4BA", opacity: 0.72 },
           pressed && { opacity: 0.95 },
           style,
         ]}
@@ -219,14 +220,18 @@ export function CardComponent({
             {suit}
           </Text>
         </View>
-        {isPlayable && <View style={s.legalMark} />}
       </Pressable>
+      {isPlayable && (
+        <View pointerEvents="none" style={s.legalMark}>
+          <Text style={s.legalText}>{isSelected ? "READY" : "PLAY"}</Text>
+        </View>
+      )}
     </Animated.View>
   );
 }
 const s = StyleSheet.create({
   card: {
-    borderRadius: 7,
+    borderRadius: 9,
     borderWidth: 1,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
@@ -278,21 +283,37 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#EBDDBF44",
   },
-  playable: { borderColor: "#C7AE6B", borderWidth: 1.5 },
+  playable: {
+    borderColor: "#FFD66B",
+    borderWidth: 3,
+    shadowColor: "#E6BE58",
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+  },
   selected: {
-    borderColor: C.accentGold,
-    borderWidth: 2,
+    borderColor: "#FFF0B1",
+    borderWidth: 3,
     shadowOpacity: 0.4,
     shadowRadius: 7,
     elevation: 10,
   },
   legalMark: {
     position: "absolute",
-    height: 3,
-    width: 14,
-    borderRadius: 2,
-    backgroundColor: "#C3A351",
-    bottom: 4,
-    alignSelf: "center",
+    top: -10,
+    left: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
+    borderRadius: 4,
+    backgroundColor: "#FFD66B",
+    borderWidth: 1,
+    borderColor: "#FFF0B1",
+    zIndex: 3,
+  },
+  legalText: {
+    fontSize: 9,
+    lineHeight: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+    color: "#23351F",
   },
 });

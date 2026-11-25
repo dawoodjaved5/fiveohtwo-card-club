@@ -134,67 +134,57 @@ function Seat({
   self?: boolean;
 }) {
   return (
-    <View style={[styles.seat, player.eliminated && { opacity: 0.42 }]}>
-      <View style={[styles.portraitRing, active && styles.activeRing]}>
-        <View
-          style={[
-            styles.portrait,
-            { backgroundColor: self ? "#E4D1A5" : "#263C3A" },
-          ]}
-        >
-          <Text
-            style={[styles.initial, { color: self ? "#2B3228" : "#E5DBC3" }]}
-          >
-            {player.name
-              .split(/\s+/)
-              .map((part) => part[0])
-              .slice(0, 2)
-              .join("")
-              .toUpperCase()}
-          </Text>
-        </View>
-        {active && <View style={styles.turnDot} />}
-      </View>
-      <Text
-        numberOfLines={1}
-        style={[styles.seatName, active && { color: C.accentGold }]}
-      >
-        {self ? "You" : player.name}
-      </Text>
-      <Text style={styles.seatScore}>
-        {player.eliminated ? "OUT" : `${player.totalScore} pts`}
-      </Text>
-      {!self && !player.eliminated && (
-        <View style={styles.miniHand}>
-          {Array.from({ length: Math.min(player.hand.length, 3) }, (_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.miniCard,
-                {
-                  transform: [{ rotate: `${(i - 1) * 12}deg` }],
-                  marginLeft: i ? -9 : 0,
-                },
-              ]}
-            />
-          ))}
+    <View style={[styles.seat, player.eliminated && { opacity: 0.55 }]}>
+      <View style={styles.seatIdentity}>
+        <View style={[styles.portraitRing, active && styles.activeRing]}>
           <View
             style={[
-              styles.count,
-              player.hand.length === 1 && { backgroundColor: "#E6C778" },
+              styles.portrait,
+              { backgroundColor: self ? "#E4D1A5" : "#263C3A" },
             ]}
           >
             <Text
-              style={{
-                fontSize: 9,
-                fontWeight: "800",
-                color: player.hand.length === 1 ? "#162B25" : "#E5DBC3",
-              }}
+              style={[styles.initial, { color: self ? "#2B3228" : "#E5DBC3" }]}
             >
-              {player.hand.length === 1 ? "LAST" : player.hand.length}
+              {player.name
+                .split(/\s+/)
+                .map((part) => part[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
             </Text>
           </View>
+          {active && <View style={styles.turnDot} />}
         </View>
+        {!self && (
+          <View style={styles.seatStats}>
+            <Text
+              style={[
+                styles.cardCount,
+                player.hand.length === 1 && { color: "#FFE197" },
+              ]}
+            >
+              {player.eliminated ? "OUT" : `${player.hand.length}`}
+            </Text>
+            {!player.eliminated && (
+              <Text style={styles.cardsCaption}>
+                {player.hand.length === 1 ? "LAST CARD" : "CARDS"}
+              </Text>
+            )}
+            <Text style={styles.seatScore}>{player.totalScore} pts</Text>
+          </View>
+        )}
+      </View>
+      <Text
+        numberOfLines={1}
+        style={[styles.seatName, active && { color: "#FFE197" }]}
+      >
+        {self ? "You" : player.name}
+      </Text>
+      {self && (
+        <Text style={styles.seatScore}>
+          {player.eliminated ? "OUT" : `${player.totalScore} pts`}
+        </Text>
       )}
     </View>
   );
@@ -212,7 +202,7 @@ export function TableScene({
 }: Props) {
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const width = Math.min(584, screenWidth - 28);
-  const arenaHeight = Math.min(440, Math.max(330, screenHeight * 0.43));
+  const arenaHeight = Math.min(400, Math.max(260, screenHeight * 0.38));
   const opponents = tableSeats(state.players, meId);
   const positions = seatPositions(opponents.length);
   const me = state.players.find((p) => p.id === meId) ?? state.players[0];
@@ -221,6 +211,7 @@ export function TableScene({
   const [reduced, setReduced] = useState(false);
   const previous = useRef<GameState | null>(null);
   const scrollX = useRef(0);
+  const handAnchorY = useRef<number | null>(null);
   const callbacks = useRef({ onMotion });
   useEffect(() => {
     callbacks.current = { onMotion };
@@ -233,13 +224,12 @@ export function TableScene({
     );
     return () => sub.remove();
   }, []);
-  const fanStep =
-    hand.length <= 9
-      ? Math.min(42, (width - 80) / Math.max(1, hand.length - 1))
-      : 35;
-  const fanWidth = Math.max(width, 78 + (hand.length - 1) * fanStep + 24);
-  const startX =
-    hand.length <= 9 ? (width - (78 + (hand.length - 1) * fanStep)) / 2 : 12;
+  // Keep a readable portion of every card; scroll instead of squeezing a large hand.
+  const mobile = screenWidth < 600 || Platform.OS !== "web";
+  const fanStep = mobile ? 64 : 56;
+  const handWidth = 78 + Math.max(0, hand.length - 1) * fanStep;
+  const fanWidth = Math.max(width, handWidth + 28);
+  const startX = handWidth + 28 > width ? 14 : (width - handWidth) / 2;
   const deck = { x: width / 2 - 43, y: arenaHeight * 0.48 };
   const discard = { x: width / 2 + 43, y: arenaHeight * 0.48 };
   useEffect(() => {
@@ -250,7 +240,8 @@ export function TableScene({
     const seats = tableSeats(state.players, meId);
     const layout = seatPositions(seats.length);
     const anchor = (id: string): Point => {
-      if (id === meId) return { x: width / 2, y: arenaHeight + 155 };
+      if (id === meId)
+        return { x: width / 2, y: handAnchorY.current ?? arenaHeight + 200 };
       const i = seats.findIndex((p) => p.id === id);
       return {
         x: (layout[i]?.x ?? 0.5) * width,
@@ -264,21 +255,16 @@ export function TableScene({
           before.players.find((p) => p.id === meId)?.hand ?? [],
         );
         const i = oldHand.findIndex((c) => c.id === t.card?.id);
-        const step =
-          oldHand.length <= 9
-            ? Math.min(42, (width - 80) / Math.max(1, oldHand.length - 1))
-            : 35;
-        const left =
-          oldHand.length <= 9
-            ? (width - (78 + (oldHand.length - 1) * step)) / 2
-            : 12;
+        const step = screenWidth < 600 || Platform.OS !== "web" ? 64 : 56;
+        const span = 78 + Math.max(0, oldHand.length - 1) * step;
+        const left = span + 28 > width ? 14 : (width - span) / 2;
         if (i >= 0)
           start = {
             x: Math.max(
               38,
               Math.min(width - 38, left + i * step + 39 - scrollX.current),
             ),
-            y: arenaHeight + 155,
+            y: handAnchorY.current ?? arenaHeight + 200,
           };
       }
       return {
@@ -295,7 +281,7 @@ export function TableScene({
     });
     const timer = setTimeout(() => setTravels(flights), 0);
     return () => clearTimeout(timer);
-  }, [state, meId, width, arenaHeight]);
+  }, [state, meId, width, arenaHeight, screenWidth]);
   useEffect(() => {
     callbacks.current.onMotion(travels.length > 0);
   }, [travels.length]);
@@ -372,7 +358,9 @@ export function TableScene({
             gap: 4,
           }}
         >
-          <Text style={styles.tableMark}>FIVE O H TWO</Text>
+          {arenaHeight >= 285 && (
+            <Text style={styles.tableMark}>FIVE O H TWO</Text>
+          )}
           <View
             style={{ width: 28, height: 1, backgroundColor: "#D3BD832A" }}
           />
@@ -420,7 +408,9 @@ export function TableScene({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              state.penalty === "skip" ? "Accept skip" : "Draw cards"
+              state.penalty === "skip"
+                ? "Accept skip"
+                : "Draw cards and end your turn"
             }
             disabled={!myTurn}
             onPress={onDraw}
@@ -491,34 +481,37 @@ export function TableScene({
           <Seat player={me} active={myTurn} self />
         </View>
       </View>
-      <View style={styles.turnPrompt}>
-        <View
-          style={[
-            styles.promptDot,
-            { backgroundColor: myTurn ? C.accentGold : "#627F73" },
-          ]}
-        />
-        <Text accessibilityLiveRegion="polite" style={styles.promptText}>
+      <View style={[styles.turnPrompt, myTurn && styles.yourTurnPrompt]}>
+        <Text style={[styles.promptHeading, myTurn && { color: "#FFE197" }]}>
+          {myTurn ? "YOUR TURN" : "AT THE TABLE"}
+        </Text>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.promptText, myTurn && { color: "#FFF8E5" }]}
+        >
           {status}
         </Text>
       </View>
       <View style={styles.handHeading}>
         <Text style={styles.handLabel}>
           YOUR HAND{" "}
-          <Text style={{ color: C.textSecondary }}> / {hand.length}</Text>
+          <Text style={{ color: "#FFF4D4" }}> · {hand.length} cards</Text>
         </Text>
-        <Text style={styles.handLabel}>
+        <Text style={[styles.handLabel, { fontSize: 17, letterSpacing: 0 }]}>
           <Text
             style={{ color: me.totalScore >= 400 ? C.danger : C.accentGold }}
           >
             {me.totalScore}
           </Text>
-          <Text style={{ color: C.textMuted }}> / 502</Text>
+          <Text style={{ color: "#C7D5CB", fontSize: 12 }}> / 502 pts</Text>
         </Text>
       </View>
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={hand.length > 9}
+        onLayout={(e) => {
+          handAnchorY.current = e.nativeEvent.layout.y + 86;
+        }}
+        showsHorizontalScrollIndicator={fanWidth > width}
         onScroll={(e) => {
           scrollX.current = e.nativeEvent.contentOffset.x;
         }}
@@ -537,7 +530,7 @@ export function TableScene({
               style={{
                 position: "absolute",
                 left: startX + i * fanStep,
-                top: 24 + Math.abs(relative) * 10,
+                top: 28 + (mobile ? 0 : Math.abs(relative) * 5),
                 zIndex: selected?.id === card.id ? 50 : i,
                 opacity: travels.some(
                   (t) =>
@@ -547,7 +540,7 @@ export function TableScene({
                 )
                   ? 0
                   : 1,
-                transform: [{ rotate: `${relative * 10}deg` }],
+                transform: [{ rotate: `${mobile ? 0 : relative * 3}deg` }],
               }}
             >
               <CardComponent
@@ -555,6 +548,7 @@ export function TableScene({
                 size="lg"
                 isSelected={selected?.id === card.id}
                 isPlayable={myTurn && legal(card)}
+                isMuted={myTurn && !legal(card)}
                 disabled={!myTurn || !legal(card)}
                 onPress={() => onSelect(card)}
               />
@@ -565,7 +559,9 @@ export function TableScene({
       <Text style={styles.handHint}>
         {selected
           ? selectionHint
-          : "Choose a card, then play · swipe to explore a larger hand"}
+          : myTurn
+            ? `${hand.filter(legal).length} playable · gold cards marked PLAY${fanWidth > width ? " · swipe for more →" : ""}`
+            : `Your hand is safe.${fanWidth > width ? " Swipe to see more cards →" : ""}`}
       </Text>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {travels.map((t) => (
@@ -647,8 +643,8 @@ const styles = StyleSheet.create({
     shadowRadius: 9,
   },
   portrait: {
-    width: 39,
-    height: 39,
+    width: 30,
+    height: 30,
     borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
@@ -669,32 +665,30 @@ const styles = StyleSheet.create({
   },
   seatName: {
     color: "#ECE5D1",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     marginTop: 3,
     maxWidth: 82,
   },
-  seatScore: { color: "#92AA9D", fontSize: 9, marginTop: 2 },
-  miniHand: {
-    flexDirection: "row",
-    height: 18,
-    alignItems: "center",
-    marginTop: 5,
+  seatScore: {
+    color: "#D2DCCF",
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
   },
-  miniCard: {
-    width: 12,
-    height: 18,
-    borderRadius: 2,
-    backgroundColor: "#2D5144",
-    borderWidth: 1,
-    borderColor: "#AB986B",
+  seatIdentity: { flexDirection: "row", alignItems: "center", gap: 5 },
+  seatStats: { minWidth: 38, alignItems: "flex-start", paddingVertical: 3 },
+  cardCount: {
+    fontSize: 18,
+    lineHeight: 20,
+    fontWeight: "800",
+    color: "#FFF5D9",
   },
-  count: {
-    backgroundColor: "#1A3028",
-    borderRadius: 7,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    marginLeft: 3,
+  cardsCaption: {
+    fontSize: 7,
+    letterSpacing: 0.4,
+    fontWeight: "800",
+    color: "#D2DCCF",
   },
   tableMark: {
     fontSize: 9,
@@ -726,22 +720,34 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   turnPrompt: {
-    minHeight: 42,
-    marginTop: 12,
-    flexDirection: "row",
-    alignItems: "center",
+    minHeight: 66,
+    marginTop: 14,
+    marginBottom: 10,
+    gap: 4,
     justifyContent: "center",
-    gap: 8,
     paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: "#162D26",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#3D584C",
   },
-  promptDot: { height: 5, width: 5, borderRadius: 3 },
+  yourTurnPrompt: {
+    backgroundColor: "#34402A",
+    borderColor: "#EAC36A",
+    borderLeftWidth: 4,
+  },
+  promptHeading: {
+    fontSize: 10,
+    letterSpacing: 1.4,
+    fontWeight: "800",
+    color: "#BACBBE",
+  },
   promptText: {
-    color: "#E2DCC7",
-    fontSize: 12,
-    fontWeight: "500",
-    textAlign: "center",
-    flexShrink: 1,
-    lineHeight: 18,
+    color: "#E1EBDC",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 21,
   },
   handHeading: {
     flexDirection: "row",
@@ -750,14 +756,14 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   handLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 1.3,
+    letterSpacing: 0.6,
     color: "#D3C9B2",
   },
   handHint: {
-    fontSize: 10,
-    color: "#789486",
+    fontSize: 12,
+    color: "#C7D5CB",
     textAlign: "center",
     lineHeight: 16,
     marginTop: -2,
