@@ -39,8 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-.env
-.env.*
 !.env.example
 functions/lib/
 functions/node_modules/
@@ -54,3 +52,4 @@ worker/.wrangler/
 worker/node_modules/
 worker/.dev.vars
 worker/.dev.vars.*
+config.bat

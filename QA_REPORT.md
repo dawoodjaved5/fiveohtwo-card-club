@@ -95,3 +95,9 @@ Corrected next-round starter selection, the all-cross-502 lowest-total exception
 The corrected engine was deployed to the existing Cloudflare Worker (version `33638fc7-3736-4da3-a4ce-cc04b2f46545`). iOS and Android Hermes bundles exported successfully to `output/reference-rules-native/`. Start a fresh match after reloading Expo Go to exercise the updated rules from the first deal. Existing completed history is not rewritten.
 
 Live post-deployment smoke test passed with two isolated diagnostic identities: authentication, private hands, WebSocket updates, a legal move, result receipt and Firebase write/read-back. Personal user history was not modified.
+
+## Table-card finishing — November 25, 2026
+
+Mobile draw/discard piles now use upright cards with pixel-aligned pile positions and offset under-cards. Native card flights keep their size and orientation while moving, with temporary iOS rasterization / Android hardware textures confined to the mounted flight view. This removes the remaining table-card rotation and rescaling that could produce rough edges; web keeps its tilted presentation. Physical iPhone appearance needs confirmation after reload. No rules or server changes.
+
+Validation: Expo lint and TypeScript passed; iOS and Android bundles exported successfully to `output/table-card-finish-native/`. Verified the installed iOS renderer rasterizes at the device display scale.

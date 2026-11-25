@@ -5,6 +5,7 @@ import {
   Easing,
   Pressable,
   Platform,
+  PixelRatio,
   ScrollView,
   StyleSheet,
   Text,
@@ -73,6 +74,8 @@ function FlyingCard({
   return (
     <Animated.View
       pointerEvents="none"
+      shouldRasterizeIOS={Platform.OS === "ios"}
+      renderToHardwareTextureAndroid={Platform.OS === "android"}
       aria-hidden={true}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -102,15 +105,23 @@ function FlyingCard({
             rotate: progress.interpolate({
               inputRange: [0, 1],
               outputRange: [
-                travel.kind === "play" ? "-18deg" : "-7deg",
-                travel.kind === "play" ? "9deg" : "12deg",
+                Platform.OS !== "web"
+                  ? "0deg"
+                  : travel.kind === "play"
+                    ? "-18deg"
+                    : "-7deg",
+                Platform.OS !== "web"
+                  ? "0deg"
+                  : travel.kind === "play"
+                    ? "9deg"
+                    : "12deg",
               ],
             }),
           },
           {
             scale: progress.interpolate({
               inputRange: [0, 0.5, 1],
-              outputRange: [0.8, 1.08, 1],
+              outputRange: Platform.OS === "web" ? [0.8, 1.08, 1] : [1, 1, 1],
             }),
           },
         ],
@@ -388,8 +399,8 @@ export function TableScene({
         <View
           style={{
             position: "absolute",
-            left: deck.x - 31,
-            top: deck.y - 46,
+            left: PixelRatio.roundToNearestPixel(deck.x - 31),
+            top: PixelRatio.roundToNearestPixel(deck.y - 46),
             alignItems: "center",
           }}
         >
@@ -398,7 +409,7 @@ export function TableScene({
               styles.deckUnder,
               {
                 transform: [
-                  { rotate: "-12deg" },
+                  { rotate: Platform.OS === "web" ? "-12deg" : "0deg" },
                   { translateX: -3 },
                   { translateY: 3 },
                 ],
@@ -414,7 +425,9 @@ export function TableScene({
             }
             disabled={!myTurn}
             onPress={onDraw}
-            style={{ transform: [{ rotate: "-7deg" }] }}
+            style={{
+              transform: [{ rotate: Platform.OS === "web" ? "-7deg" : "0deg" }],
+            }}
           >
             <CardComponent isFaceDown size="md" />
           </Pressable>
@@ -423,9 +436,9 @@ export function TableScene({
         <View
           style={{
             position: "absolute",
-            left: discard.x - 31,
-            top: discard.y - 46,
-            transform: [{ rotate: "9deg" }],
+            left: PixelRatio.roundToNearestPixel(discard.x - 31),
+            top: PixelRatio.roundToNearestPixel(discard.y - 46),
+            transform: [{ rotate: Platform.OS === "web" ? "9deg" : "0deg" }],
           }}
         >
           {state.discardPile.length > 1 && (
@@ -433,7 +446,7 @@ export function TableScene({
               style={{
                 position: "absolute",
                 transform: [
-                  { rotate: "-13deg" },
+                  { rotate: Platform.OS === "web" ? "-13deg" : "0deg" },
                   { translateX: -3 },
                   { translateY: 3 },
                 ],
