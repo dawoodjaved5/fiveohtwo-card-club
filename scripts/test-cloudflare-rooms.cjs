@@ -118,6 +118,17 @@ async function run() {
         version: own.version,
         action: { type: "next" },
       });
+      const eligible = own.state.players.filter((player) => !player.eliminated);
+      const fewest = Math.min(...eligible.map((player) => player.roundPenalty));
+      const nextRound = await ok(p, a);
+      assert.ok(
+        eligible.some(
+          (player) =>
+            player.id ===
+              nextRound.state.players[nextRound.state.currentPlayerIndex].id &&
+            player.roundPenalty === fewest,
+        ),
+      );
       continue;
     }
     const player =

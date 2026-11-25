@@ -87,3 +87,11 @@ The reported drawn Jack was verified against the reference and reproduced determ
 Opponent statistics, gold PLAY/READY markers, hand spacing, turn instructions, card edges and fixed bottom controls were updated. Responsive browser evidence is in `submission/mobile-polish/`; native visual appearance still requires the owner's Expo Go reload/device check.
 
 Final validation for this update: `npm test` (17 checks / 500 matches), `npm run lint`, app and Worker typechecks, and both iOS/Android Hermes exports passed. The final phone layouts were visually checked at 375×667 and 390×844, and desktop at 1024×900; selection at the end of a scrolled hand and Jack suit declaration were exercised through the UI.
+
+## Reference-rule corrections — November 25, 2026
+
+Corrected next-round starter selection, the all-cross-502 lowest-total exception, and the literal opening-card/bottom-of-deck procedure. Twenty engine checks passed, including 500 complete matches / 91,405 turns. A full 251-turn local multiplayer match passed, including minimum-round-point starter assertions, private hands, version conflicts, history, rematch, host transfer and closure. App lint, app typecheck and Worker typecheck passed. See `RULES_AUDIT.md` for exact behavior and reference ambiguities.
+
+The corrected engine was deployed to the existing Cloudflare Worker (version `33638fc7-3736-4da3-a4ce-cc04b2f46545`). iOS and Android Hermes bundles exported successfully to `output/reference-rules-native/`. Start a fresh match after reloading Expo Go to exercise the updated rules from the first deal. Existing completed history is not rewritten.
+
+Live post-deployment smoke test passed with two isolated diagnostic identities: authentication, private hands, WebSocket updates, a legal move, result receipt and Firebase write/read-back. Personal user history was not modified.

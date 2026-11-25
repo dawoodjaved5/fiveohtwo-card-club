@@ -7,6 +7,7 @@ import {
   isSpadeAce,
   isMatchOver,
   getPlayerStandings,
+  getNextRoundStarter,
 } from "./rules";
 
 const NAMES = ["Nova", "Atlas", "Cleo", "Jett", "Sage"];
@@ -33,17 +34,34 @@ export function startRound(
   matchId?: string,
   roundHistory: GameState["roundHistory"] = [],
 ): GameState {
-  const deck = shuffleDeck(createDeck());
-  const updated = players.map((p) => ({
-    ...p,
-    hand: p.eliminated ? [] : deck.splice(0, 7),
-    roundPenalty: 0,
-  }));
-  const neutral = deck.findIndex(
-    (c) => !["2", "J", "A"].includes(c.rank) && !isHeartSeven(c),
+  const firstId =
+    roundNumber > 1 ? getNextRoundStarter(players, starterId)?.id : starterId;
+  let deck: Card[];
+  let updated: Player[];
+  // One end is the top of the pile for dealing, opening, and drawing (pop).
+  // In the rare six-seat deal with every neutral card in a hand, redeal so a
+  // legal neutral opener exists instead of cycling special cards forever.
+  do {
+    deck = shuffleDeck(createDeck());
+    updated = players.map((p) => ({
+      ...p,
+      hand: p.eliminated ? [] : Array.from({ length: 7 }, () => deck.pop()!),
+      roundPenalty: 0,
+    }));
+  } while (
+    !deck.some((c) => !["2", "J", "A"].includes(c.rank) && !isHeartSeven(c))
   );
-  const top = deck.splice(neutral, 1)[0];
-  const starter = updated.findIndex((p) => p.id === starterId && !p.eliminated);
+  let top: Card;
+  for (;;) {
+    const candidate = deck.pop()!;
+    if (["2", "J", "A"].includes(candidate.rank) || isHeartSeven(candidate))
+      deck.unshift(candidate);
+    else {
+      top = candidate;
+      break;
+    }
+  }
+  const starter = updated.findIndex((p) => p.id === firstId && !p.eliminated);
   const message = `Round ${roundNumber}. ${updated[starter >= 0 ? starter : updated.findIndex((p) => !p.eliminated)].name} deals the first move.`;
   return {
     id:
@@ -124,6 +142,10 @@ function finishRound(
     state.roundNumber,
   );
   const over = isMatchOver(scored);
+  const allCrossed = state.players
+    .filter((p) => !p.eliminated)
+    .every((p) => scored.find((s) => s.id === p.id)!.totalScore >= 502);
+  const matchWinner = over ? getPlayerStandings(scored)[0] : null;
   return announce(
     {
       ...state,
@@ -142,11 +164,13 @@ function finishRound(
         },
       ],
       status: over ? "game_over" : "round_over",
-      winner: over ? getPlayerStandings(scored)[0] : scored[index],
+      winner: matchWinner ?? scored[index],
       penalty: null,
       pendingDrawCount: 0,
     },
-    reason,
+    allCrossed && matchWinner
+      ? `${reason} Everyone reached 502; ${matchWinner.name} wins the match with the lowest total (${matchWinner.totalScore}).`
+      : reason,
   );
 }
 export function playTurn(

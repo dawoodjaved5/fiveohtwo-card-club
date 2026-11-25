@@ -86,6 +86,83 @@ try {
         conserve(s);
       }
   });
+  test("Opening rejects special cards to the bottom and draws from the same pile top", () => {
+    const rejected = [
+      card("2"),
+      card("J", "hearts"),
+      ...D.SUITS.map((suit) => card("A", suit)),
+      card("7", "hearts"),
+    ];
+    const opener = card("9"),
+      nextDraw = card("5");
+    const reserved = new Set([...rejected, opener, nextDraw].map((c) => c.id));
+    const rest = D.createDeck().filter((c) => !reserved.has(c.id));
+    const dealt = rest.splice(0, 14);
+    const ordered = [...dealt, ...rejected, opener, nextDraw, ...rest];
+    const shuffle = D.shuffleDeck;
+    let state;
+    try {
+      D.shuffleDeck = () => [...ordered].reverse();
+      state = E.initNewMatch(2);
+    } finally {
+      D.shuffleDeck = shuffle;
+    }
+    assert.deepEqual(
+      state.players.flatMap((p) => p.hand).map((c) => c.id),
+      dealt.map((c) => c.id),
+    );
+    assert.equal(state.discardPile[0].id, opener.id);
+    assert.deepEqual(
+      state.deck.slice(0, rejected.length).map((c) => c.id),
+      rejected.map((c) => c.id).reverse(),
+    );
+    assert.equal(E.drawTurn(state, 0).players[0].hand.at(-1).id, nextDraw.id);
+    conserve(state);
+  });
+  test("After 7♥, fewest round points starts even when the round winner or lowest total differs", () => {
+    let s = table([
+      [card("7", "hearts"), card("A", "spades")],
+      [card("4")],
+      [card("J")],
+    ]);
+    s.players[1].totalScore = 300;
+    s = play(s, card("7", "hearts"));
+    assert.equal(s.winner.id, s.players[0].id);
+    assert.deepEqual(
+      s.players.map((p) => p.roundPenalty),
+      [100, 5, 30],
+    );
+    const next = E.applyAction(s, 0, { type: "next" });
+    assert.equal(next.currentPlayerIndex, 1);
+    assert.equal(next.players[1].totalScore, 305);
+    assert.ok(next.players.every((p) => p.roundPenalty === 0));
+    conserve(next);
+  });
+  test("All-cross-502 exception selects lowest remaining total, not the 7♥ round winner", () => {
+    let s = table([
+      [card("7", "hearts"), card("A", "spades")],
+      [card("J")],
+      [card("4")],
+    ]);
+    s.players[0].totalScore = 490;
+    s.players[1].totalScore = 490;
+    s.players[2].eliminated = true;
+    s.players[2].eliminatedRound = 1;
+    s.deck.push(...s.players[2].hand);
+    s.players[2].hand = [];
+    s.roundNumber = 2;
+    s = play(s, card("7", "hearts"));
+    assert.equal(s.status, "game_over");
+    assert.equal(s.players[0].totalScore, 590);
+    assert.equal(s.players[1].totalScore, 520);
+    assert.equal(s.winner.id, s.players[1].id);
+    assert.equal(s.roundHistory.at(-1).winnerId, s.players[0].id);
+    assert.equal(s.players[0].eliminated, true);
+    assert.equal(s.players[1].eliminated, false);
+    assert.equal(s.players[2].eliminated, true);
+    assert.match(s.statusMessage, /Everyone reached 502/);
+    conserve(s);
+  });
   test("One-card turns; invalid, foreign, duplicate, out-of-turn and ended moves rejected", () => {
     const s = table([[card("9", "hearts"), card("4")], [card("5")]]);
     assert.equal(E.playTurn(s, 1, [card("5")]), s);
@@ -257,7 +334,7 @@ try {
     s = play(s, card("9", "hearts"));
     assert.equal(s.status, "round_over");
     assert.equal(s.players[1].eliminated, true);
-    s = E.startRound(s.players, 2, s.winner.id, s.id);
+    s = E.applyAction(s, 0, { type: "next" });
     assert.equal(s.players[1].hand.length, 0);
     assert.equal(s.currentPlayerIndex, 0);
     assert.equal(E.getNextPlayerIndex(s, 0), 2);
@@ -336,7 +413,7 @@ try {
         while (s.status !== "game_over" && turns++ < 20000) {
           conserve(s);
           if (s.status === "round_over")
-            s = E.startRound(s.players, s.roundNumber + 1, s.winner.id, s.id);
+            s = E.applyAction(s, s.currentPlayerIndex, { type: "next" });
           else {
             assert.ok(!s.players[s.currentPlayerIndex].eliminated);
             const before = s;

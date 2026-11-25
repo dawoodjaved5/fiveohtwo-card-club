@@ -18,7 +18,7 @@ export const RULE_SECTIONS = [
   ],
   [
     "7♥  /  THE INSTANT FINISH",
-    "Wild on any normal turn. Playing it ends the round immediately, even with cards left. Your remaining cards still score, but as round winner you cannot be eliminated that round.",
+    "Wild on any normal turn. Playing it ends the round immediately, even with cards left. Your remaining cards still score, but as round winner you are protected from elimination unless everyone reaches 502 together; then the lowest total wins.",
   ],
   [
     "2  /  STACK THE ATTACK",
@@ -42,7 +42,7 @@ export const RULE_SECTIONS = [
   ],
   [
     "04  /  THE NEXT ROUND",
-    "A neutral card starts the table: not a 2, Jack, Ace or 7♥. The previous round winner starts. Eliminated players sit out. If the draw pile empties, shuffle the discards except the top card. The round winner is protected from elimination for that round, even above 502.",
+    "A neutral card starts the table: not a 2, Jack, Ace or 7♥. The remaining player who took the fewest points in the previous round starts (usually the round winner). Eliminated players sit out. If the draw pile empties, shuffle the discards except the top card. The round winner is protected from elimination for that round, even above 502, except when everyone reaches 502 together: the lowest total wins.",
   ],
 ];
 export function RulesScreen() {

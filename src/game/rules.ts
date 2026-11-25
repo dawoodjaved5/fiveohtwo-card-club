@@ -22,23 +22,52 @@ export function calculateRoundPenalties(
   winnerId: string,
   round: number,
 ): Player[] {
-  return players.map((p) => {
+  const scored = players.map((p) => {
     if (p.eliminated) return p;
     const roundPenalty = p.hand.reduce(
       (sum, card) => sum + getCardPenalty(card),
       0,
     );
-    const totalScore = p.totalScore + roundPenalty;
-    const eliminated = p.id !== winnerId && totalScore >= 502;
+    return { ...p, roundPenalty, totalScore: p.totalScore + roundPenalty };
+  });
+  const remaining = scored.filter((p) => !p.eliminated);
+  // The published all-cross rule is an exception to ordinary round-winner protection.
+  const allCrossed =
+    remaining.length > 0 && remaining.every((p) => p.totalScore >= 502);
+  const tieWinner = allCrossed
+    ? [...remaining].sort(
+        (a, b) =>
+          a.totalScore - b.totalScore ||
+          Number(b.id === winnerId) - Number(a.id === winnerId),
+      )[0]
+    : undefined;
+  return scored.map((p) => {
+    if (p.eliminated) return p;
+    const eliminated = tieWinner
+      ? p.id !== tieWinner.id
+      : p.id !== winnerId && p.totalScore >= 502;
     return {
       ...p,
-      roundPenalty,
-      totalScore,
       eliminated,
       ...(eliminated ? { eliminatedRound: round } : {}),
     };
   });
 }
+// Use round penalties, not accumulated totals. On an equal minimum prefer the round
+// winner, then existing seat order; the reference does not specify exact-score ties.
+export function getNextRoundStarter(
+  players: Player[],
+  roundWinnerId?: string,
+): Player | undefined {
+  return players
+    .filter((p) => !p.eliminated)
+    .sort(
+      (a, b) =>
+        a.roundPenalty - b.roundPenalty ||
+        Number(b.id === roundWinnerId) - Number(a.id === roundWinnerId),
+    )[0];
+}
+
 export const isMatchOver = (players: Player[]) =>
   players.filter((p) => !p.eliminated).length <= 1;
 export function getPlayerStandings(

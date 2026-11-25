@@ -4,7 +4,7 @@ Read the code alongside this guide. A working app and genuine understanding matt
 
 ## Rules you should demonstrate
 
-502 is a shedding game for 2–6 players. Each gets seven cards. Play one matching suit/rank card or draw one, ending the turn. Play always moves forward. Jacks choose a suit; 7♥ wins a round instantly but its holder still scores remaining cards. Twos stack draws, A♠ starts a five-card attack that any Ace can pass, and eights pass a skip. Attacks must be answered with their matching type or accepted. A final 2/Ace attack is drawn before scoring. At 502 points a player is eliminated, except the round winner is protected that round. Continue until one player survives.
+502 is a shedding game for 2–6 players. Each gets seven cards. Play one matching suit/rank card or draw one, ending the turn. Play always moves forward. Jacks choose a suit; 7♥ wins a round instantly but its holder still scores remaining cards. Twos stack draws, A♠ starts a five-card attack that any Ace can pass, and eights pass a skip. Attacks must be answered with their matching type or accepted. A final 2/Ace attack is drawn before scoring. At 502 points a player is eliminated, except the round winner is normally protected. If all remaining totals reach 502, the lowest total wins. Otherwise continue until one player survives. The eligible player with the fewest round points starts next.
 
 Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. Explain why the suit must be available when calculating a card’s score.
 
@@ -86,7 +86,7 @@ Private-room limitations to mention if asked: no automatic timeout/forfeit for d
 
 ## Practice questions
 
-- Why is 7♥ worth 100, and can its winner score points? Yes: remaining cards count; the winner is protected that round.
+- Why is 7♥ worth 100, and can its winner score points? Yes: remaining cards count; the winner is protected unless every remaining player reaches 502, when the lowest total wins.
 - Why can’t a Jack answer a +2? Pending penalties take precedence over normal wild-card play.
 - What happens when the last card is A♠? The next active player draws five before scoring, with no counterplay.
 - Why doesn’t 10 reverse? The reference game has no reverse rule.
@@ -114,3 +114,7 @@ Cloudflare verifies Firebase ID tokens, serializes room moves, stores state befo
 ## November 25 mobile readability update
 
 `TableScene.tsx` places opponent statistics beside the portrait, computes a readable scrollable hand, measures its position for card-flight origins, and displays the turn panel. `CardComponent.tsx` uses PLAY/READY badges and whole-point gold borders; phone hands are upright to reduce transformed-edge artifacts. `GameScreen.tsx` keeps action buttons outside the scrolling table so they remain reachable on short phones. The shared `Button` accepts an optional subtitle. `RulesScreen.tsx` explicitly explains that drawing a Jack still ends the turn. No game rules or server protocol changed. `RULES_AUDIT.md` documents the verification, and the engine suite now includes a drawn-Jack regression and wild-card penalty-response cases.
+
+## Reference-rule corrections
+
+`calculateRoundPenalties` applies normal winner protection, with a separate all-cross-502 lowest-total exception. `getNextRoundStarter` selects by round penalty among eligible players before the new deal resets those penalties. `startRound` now deals and draws from the same pile end and returns forbidden openers to the bottom. `roundHistory.winnerId` remains the round winner; `state.winner` is the match winner once the game ends. These can differ after an all-cross 7♥ finish. The app explains the result and names the next starter. Both the app and Cloudflare Worker import the same corrected engine. See `RULES_AUDIT.md` for source precedence and unspecified-tie handling.

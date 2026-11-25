@@ -18,7 +18,11 @@ import { Card, GameAction, GameState, Suit } from "../types/game";
 import { applyAction, initNewMatch } from "../game/gameEngine";
 import { isRestorableMatch } from "../game/validation";
 import { decideBotMove } from "../game/botAI";
-import { getPlayerStandings, isCardPlayable } from "../game/rules";
+import {
+  getPlayerStandings,
+  getNextRoundStarter,
+  isCardPlayable,
+} from "../game/rules";
 import {
   triggerCardPlayHaptic,
   triggerCardSelectHaptic,
@@ -428,8 +432,8 @@ export function GameScreen() {
         {panel === "scores" && (
           <>
             <Text style={ui.body}>
-              Lower is better. At 502 points you’re out, unless you just won the
-              round.
+              Lower is better. At 502 points you’re out, except the round
+              winner. If everyone reaches 502 together, the lowest total wins.
             </Text>
             {getPlayerStandings(state.players).map((p) => (
               <View key={p.id} style={ui.panel}>
@@ -579,11 +583,7 @@ export function GameScreen() {
           }
         >
           {state.status === "game_over" && <Celebration />}
-          <Text style={ui.body}>
-            {state.status === "game_over"
-              ? "The last player standing. Well played."
-              : state.statusMessage}
-          </Text>
+          <Text style={ui.body}>{state.statusMessage}</Text>
           {getPlayerStandings(state.players).map((p) => (
             <View key={p.id} style={ui.row}>
               <Text
@@ -614,6 +614,17 @@ export function GameScreen() {
               </Text>
             </View>
           ))}
+          {state.status === "round_over" && (
+            <Text style={ui.body}>
+              {getNextRoundStarter(state.players, state.winner?.id)?.name} leads
+              next — fewest points this round (
+              {
+                getNextRoundStarter(state.players, state.winner?.id)
+                  ?.roundPenalty
+              }
+              ).
+            </Text>
+          )}
           {state.status === "round_over" ? (
             <Button
               disabled={busy || (!!params.room && room?.hostId !== uid)}

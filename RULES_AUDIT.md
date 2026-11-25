@@ -1,35 +1,33 @@
-# Rules and mobile readability review — November 25, 2026
+# Reference rules alignment — November 25, 2026
 
-Reference: https://502-game.vercel.app/rules, checked November 25, 2026.
+Sources checked: [full rules](https://502-game.vercel.app/rules), [FAQ](https://502-game.vercel.app/faq), and [standard versus optional house rules](https://502-game.vercel.app/house-rules).
 
-The reported drawn-Jack behavior is correct. Drawing ends the turn immediately; being wild does not grant an extra play after drawing. On the player's next normal turn, the Jack can be played and a suit declared. Pending penalties still take priority over wild cards. The app's rules text and draw-button subtitle now state this explicitly.
+Solo and Cloudflare rooms use the same `src/game/gameEngine.ts` and `src/game/rules.ts`. The remaining three gameplay differences identified in the audit have been corrected:
 
-No engine or online-server rules were changed in this update. Both solo and Cloudflare rooms continue using the same `src/game/gameEngine.ts` and `src/game/rules.ts`.
+1. **Next starter:** the eligible player with the fewest points added in the previous round starts. This is not necessarily the 7♥ round winner and is not the player with the lowest accumulated total. The round-end screen names the next starter.
+2. **All players reach 502:** the lowest total among players still in the match wins. This specific tie-break takes precedence over ordinary round-winner protection. Previously eliminated players cannot re-enter. Round history still records who actually won the round, even when someone else wins the match.
+3. **Opening pile:** dealing, opening and drawing use the same top end of the shuffled deck. Rejected 2/J/A/7♥ openers are moved to the bottom in order until a neutral opener is exposed.
+
+The reference prose is inconsistent about the next starter and winner protection. The FAQ explicitly says fewest round points (normally the winner); the standard house-rules summary repeats the all-cross lowest-total exception. These more specific statements determine the implementation above.
+
+Drawing still ends the turn immediately, including when the new card is a Jack. A Jack can be played on the next normal turn; pending attacks must first be answered with their matching type or accepted. No optional play-after-draw, stacking Aces, reverse cards, multiple-card drops or alternative point limits were added.
 
 ## Verification
 
-The engine suite passes 17 checks, including 500 seeded complete matches (87,547 turns):
+`npm test` passes 20 checks, including 500 complete seeded matches and 91,405 simulated turns. New cases specifically verify:
 
-| Area | Evidence |
-| --- | --- |
-| Setup | Unique 52-card deck, seven cards at every table size, neutral opening. |
-| Turn validation | Single-card play, ownership, suit/rank matching, out-of-turn rejection, no input mutation. |
-| Reported Jack case | Force a Jack to be drawn; immediate play is rejected; after the opponent's turn, the same Jack is accepted and declares a new suit. |
-| Penalty precedence | Jacks and 7♥ are actually present in the affected hand and rejected under each attack; the matching response succeeds. |
-| Special cards | Jack suit declaration, stacked twos, five-card Ace passing, answerable skips, no reverse effect. |
-| End of round | Instant finish, remaining-hand scoring, final-card penalties before scoring, protected winner. |
-| Match flow | Elimination, next-round starter, eliminated seats skipped, final winner and replay. |
-| Card conservation | Deck recycling preserves the top discard and never invents or duplicates a card, including across 500 complete matches. |
+- All rejected opener types, their bottom-of-deck order, the exact seven-card deals, the first subsequent draw, and preservation of all 52 unique cards.
+- A 7♥ winner taking 100 points while a different player takes 5 and starts next, despite that player's higher accumulated score.
+- A 7♥ round winner finishing on 590 while another remaining player finishes on 520 and wins the match. A previously eliminated lower-scoring player stays eliminated.
 
-Run `npm test` to repeat. These checks validate the engine used by both game modes; they do not claim to exhaust every possible 52-card state.
+Existing cases cover drawn Jacks, special-card responses, final-card penalties, ordinary winner protection, elimination, deck recycling, turn legality, saved-state validation and motion derived from confirmed moves. The stress suite now advances rounds through the same `next` action as the app.
 
-## Interface changes
+The local Cloudflare integration suite completes a full match and checks that each new round's starter belonged to the preceding round's minimum-point eligible players. Privacy, concurrency, readiness, history, rematch, host transfer and forfeits are also checked.
 
-- Opponent cards and points sit beside the avatar instead of below it over the branding.
-- Gold playable borders are 3 points wide; PLAY/READY labels and a small lift provide additional cues. Unavailable cards are muted during your turn.
-- Phone hand spacing increases to 64 points between card origins, with horizontal scrolling rather than compressing large hands. Phone cards stay upright to reduce jagged transformed edges.
-- Turn instructions use a larger, contrasting panel. Hand count and current score are easier to read.
-- Play and Draw remain in a bottom action bar. Draw explains that it ends the turn; the play button explains selection and suit choice.
-- Flight origins use the measured hand position so the larger instruction panel does not offset draw/play animations.
+## Cases the reference does not fully specify
 
-Phone-sized browser checks cover 375×667 and 390×844 with six seats, selection, horizontal scrolling, Jack suit choice, and fixed action controls. Desktop is also checked. Screenshots are in `submission/mobile-polish/`. Browser captures are not physical-device screenshots; the phone should be reloaded in Expo Go for native visual confirmation.
+- Equal minimum round penalties prefer the round winner if tied, then existing seat order. Equal all-cross minimum totals use the same deterministic preference. This only resolves cases for which the site does not identify a unique player.
+- A very rare six-player deal can leave only special cards in the draw pile. The engine reshuffles and redeals rather than looping forever or exposing an illegal opener.
+- Explicit online leaving forfeits a seat; disconnected players keep their seat; rooms expire after 24 hours. These remain separate room-management policies, not additional card effects.
+
+The previous mobile readability changes remain in place. Their browser evidence is in `submission/mobile-polish/`; physical phone appearance is checked by reloading Expo Go.
