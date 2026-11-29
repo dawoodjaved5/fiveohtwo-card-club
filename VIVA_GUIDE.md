@@ -66,7 +66,7 @@ Scoring: 7♥/A♠ = 100; 2/8/J = 30; other Aces = 20; 10/Q/K = 10; others = 5. 
 
 1. Tapping a legal card selects it in `GameScreen`.
 2. Pressing Play opens the suit picker for a Jack or creates a `play` action.
-3. Solo play calls `applyAction`. Online play sends the action and last room version to a callable function.
+3. Solo play calls `applyAction`. Online play sends the action and last room version to the Cloudflare Worker over authenticated HTTP.
 4. `playTurn` verifies turn, card ownership, number of cards, active attack and suit/rank. It uses the card from the real hand, not a client-supplied card face.
 5. It constructs new arrays rather than mutating existing React state. It removes the card and updates discard, suit, attack and next turn.
 6. If the hand is empty or 7♥ was played, it applies any final draw, scores remaining cards, eliminates eligible players and returns round-over or game-over.
@@ -80,9 +80,9 @@ Firebase configuration alone is not a backend deployment. Online rooms require t
 
 ## Explain server authority and limits
 
-The full room is server-only. Firestore transactions enforce a version number so two simultaneous requests cannot both consume the same turn. The server publishes a separate view for each participant; opponents’ cards and the draw deck become opaque backs. Client-supplied solo results are personal history, not a trusted public leaderboard.
+The full room is server-only. The Cloudflare Durable Object serializes room actions and checks a version number so two simultaneous requests cannot both consume the same turn. WebSockets deliver a separate view to each participant; opponents’ cards and the draw deck become opaque backs. Client-supplied solo results are personal history, not a trusted public leaderboard.
 
-Private-room limitations to mention if asked: no automatic timeout/forfeit for disconnected players, no competitive anti-cheat shuffle, no account recovery, no production rate-limiting/retention service. Hosting transfers when the host leaves. The last departure closes the table. These do not change the card rules.
+Private-room limitations to mention if asked: no automatic timeout/forfeit for disconnected players, no competitive anti-cheat shuffle, no email/account recovery. Room creation is limited per identity, receipts retain the latest 100 matches, and rooms expire after 24 hours. Hosting transfers when the host leaves. The last departure closes the table. These do not change the card rules.
 
 ## Practice questions
 
@@ -92,7 +92,7 @@ Private-room limitations to mention if asked: no automatic timeout/forfeit for d
 - Why doesn’t 10 reverse? The reference game has no reverse rule.
 - Why does the match continue after one player crosses 502? Eliminations remove seats; the last active player wins.
 - How do you prevent duplicate cards? Never manufacture a new deck mid-round; recycle only discards other than the top.
-- How do you prevent double taps? The pure engine checks turns, and online transactions reject stale versions.
+- How do you prevent double taps? The pure engine checks turns, and the online server rejects stale versions.
 - Which animation package is present? Lottie React Native for the result animation, plus React Native Animated for card arrival.
 
 ## The card animation boundary
