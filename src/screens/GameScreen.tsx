@@ -30,8 +30,7 @@ import {
 } from "../utils/haptics";
 import { Button, Sheet, ui } from "../components/ui";
 import { SuitPickerModal } from "../components/SuitPickerModal";
-import { saveMatchToFirebase, getUserId } from "../services/firebase";
-import { roomAction, RoomView, watchRoom, roomError } from "../services/rooms";
+import { saveMatchToFirebase } from "../services/firebase";
 import { SESSION_KEY } from "./HomeScreen";
 import { COLORS as C } from "../constants/theme";
 
@@ -40,11 +39,9 @@ export function GameScreen() {
     count?: string;
     name?: string;
     resume?: string;
-    room?: string;
   }>();
   const [state, setState] = useState<GameState | null>(null);
-  const [room, setRoom] = useState<RoomView | null>(null);
-  const [uid, setUid] = useState("human_player");
+  const uid = "human_player";
   const [selected, setSelected] = useState<Card | null>(null);
   const [pickSuit, setPickSuit] = useState(false);
   const [panel, setPanel] = useState<
@@ -52,7 +49,7 @@ export function GameScreen() {
   >(null);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(AppState.currentState === "active");
-  const [busy, setBusy] = useState(false);
+  const busy = false;
   const [error, setError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
   const saved = useRef(new Set<string>());
@@ -72,69 +69,39 @@ export function GameScreen() {
   }, []);
   useEffect(() => {
     let live = true;
-    let unsubscribe: (() => void) | undefined;
-    if (params.room) {
-      void getUserId()
-        .then((id) => {
-          if (live) setUid(id);
-          return watchRoom(
-            params.room!,
-            (view) => {
-              if (!live) return;
-              setRoom(view);
-              if (view?.state) {
-                setState(view.state);
-                if (!view.fromCache) setError("");
-              }
-              if (!view || view.closed)
-                setError(
-                  "This room has closed. Return to the lounge to play again.",
-                );
-            },
-            (e) => setError(roomError(e)),
-          );
-        })
-        .then((fn) => {
-          if (live) unsubscribe = fn;
-          else fn();
-        })
-        .catch((e) => setError(roomError(e)));
-    } else {
-      void (async () => {
-        let initial: GameState | null = null;
-        if (!params.room) {
-          try {
-            const raw = await AsyncStorage.getItem(SESSION_KEY);
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (isRestorableMatch(parsed)) initial = parsed;
-              else if (live)
-                setError(
-                  "The saved table could not be restored. A fresh table is ready.",
-                );
-            }
-          } catch {
-            if (live)
-              setError(
-                "The saved table could not be restored. A new table is ready.",
-              );
-          }
+    void (async () => {
+      let initial: GameState | null = null;
+      try {
+        const raw = params.resume
+          ? await AsyncStorage.getItem(SESSION_KEY)
+          : null;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (isRestorableMatch(parsed)) initial = parsed;
+          else if (live)
+            setError(
+              "The saved table could not be restored. A fresh table is ready.",
+            );
         }
-        if (!initial)
-          initial = initNewMatch(
-            Math.min(6, Math.max(2, Math.round(Number(params.count)) || 3)),
-            params.name || "You",
+      } catch {
+        if (live)
+          setError(
+            "The saved table could not be restored. A new table is ready.",
           );
-        if (live) setState(initial);
-      })();
-    }
+      }
+      if (!initial)
+        initial = initNewMatch(
+          Math.min(6, Math.max(2, Math.round(Number(params.count)) || 3)),
+          params.name || "You",
+        );
+      if (live) setState(initial);
+    })();
     return () => {
       live = false;
-      unsubscribe?.();
     };
-  }, [params.room, params.resume, params.count, params.name]);
+  }, [params.resume, params.count, params.name]);
   useEffect(() => {
-    if (!state || params.room) return;
+    if (!state) return;
     storageQueue.current = storageQueue.current
       .then(() => AsyncStorage.setItem(SESSION_KEY, JSON.stringify(state)))
       .catch(() =>
@@ -142,11 +109,10 @@ export function GameScreen() {
           "Device storage is unavailable. Keep this table open to finish your match.",
         ),
       );
-  }, [state, params.room]);
+  }, [state]);
   useEffect(() => {
     if (
       !state ||
-      params.room ||
       !focused ||
       !active ||
       panel ||
@@ -165,7 +131,7 @@ export function GameScreen() {
       900,
     );
     return () => clearTimeout(timer);
-  }, [state, params.room, focused, active, panel, motion]);
+  }, [state, focused, active, panel, motion]);
   useEffect(() => {
     if (!state || state.status !== "game_over" || saved.current.has(state.id))
       return;
@@ -173,7 +139,7 @@ export function GameScreen() {
     const standings = getPlayerStandings(state.players);
     const winner = standings[0];
     triggerRoundOverHaptic(winner.id === uid);
-    // Save locally first; Cloudflare also keeps receipts for absent online players.
+    // Save locally first, then sync the completed solo result to Firestore.
     void saveMatchToFirebase({
       id: state.id,
       date: state.completedAt ?? new Date().toISOString(),
@@ -200,7 +166,7 @@ export function GameScreen() {
           "Could not save the result. Please keep this screen open and try again.",
         );
       });
-  }, [state, params.room, uid]);
+  }, [state, uid]);
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -215,16 +181,7 @@ export function GameScreen() {
     setError("");
     setSelected(null);
     triggerCardPlayHaptic();
-    if (params.room) {
-      setBusy(true);
-      try {
-        await roomAction(params.room, room?.version ?? 0, action);
-      } catch (e) {
-        setError(roomError(e));
-      } finally {
-        setBusy(false);
-      }
-    } else if (action.type === "restart") {
+    if (action.type === "restart") {
       setState(initNewMatch(state.players.length, state.players[0].name));
       setSaveStatus("");
     } else
@@ -248,7 +205,7 @@ export function GameScreen() {
         {!!error && (
           <Button
             title="Back to the lounge"
-            onPress={() => router.replace("/rooms")}
+            onPress={() => router.replace("/")}
           />
         )}
       </SafeAreaView>
@@ -257,8 +214,6 @@ export function GameScreen() {
   const myTurn =
     state.players[state.currentPlayerIndex].id === uid &&
     state.status === "playing" &&
-    !room?.closed &&
-    !(params.room && room?.fromCache) &&
     !motion &&
     !busy;
   const legal = (c: Card) =>
@@ -270,29 +225,21 @@ export function GameScreen() {
       state.penalty,
     );
   const playable = me.hand.filter(legal).length;
-  const status =
-    params.room && room?.fromCache
-      ? "Reconnecting… Your hand is safe."
-      : motion
-        ? "Cards on the table…"
-        : params.room &&
-            room?.members.find(
-              (m) => m.id === state.players[state.currentPlayerIndex].id,
-            )?.connected === false
-          ? `${state.players[state.currentPlayerIndex].name} is reconnecting. Their seat is held.`
-          : me.eliminated
-            ? "You’re out this match. Stay to watch the final showdown."
-            : myTurn
-              ? state.penalty === "two"
-                ? `Stack a 2 or draw ${state.pendingDrawCount}.`
-                : state.penalty === "ace"
-                  ? "Pass with an Ace or draw 5."
-                  : state.penalty === "skip"
-                    ? "Answer with an 8 or accept the skip."
-                    : playable
-                      ? "Your move. Pick a highlighted card."
-                      : "No match? Draw one to end your turn."
-              : `${state.players[state.currentPlayerIndex].name} ${params.room ? "is choosing a move" : "is thinking"}…`;
+  const status = motion
+    ? "Cards on the table…"
+    : me.eliminated
+      ? "You’re out this match. Stay to watch the final showdown."
+      : myTurn
+        ? state.penalty === "two"
+          ? `Stack a 2 or draw ${state.pendingDrawCount}.`
+          : state.penalty === "ace"
+            ? "Pass with an Ace or draw 5."
+            : state.penalty === "skip"
+              ? "Answer with an 8 or accept the skip."
+              : playable
+                ? "Your move. Pick a highlighted card."
+                : "No match? Draw one to end your turn."
+        : `${state.players[state.currentPlayerIndex].name} is thinking…`;
   const play = () => {
     if (!selected || !myTurn || !legal(selected)) return;
     if (selected.rank === "J") setPickSuit(true);
@@ -315,9 +262,7 @@ export function GameScreen() {
             <Text style={s.icon}>☰</Text>
           </Pressable>
           <View style={{ alignItems: "center", gap: 4 }}>
-            <Text style={ui.eyebrow}>
-              {params.room ? `ROOM ${params.room}` : "THE SOLO TABLE"}
-            </Text>
+            <Text style={ui.eyebrow}>THE SOLO TABLE</Text>
             <Text style={s.round}>
               Round {state.roundNumber.toString().padStart(2, "0")}
             </Text>
@@ -517,9 +462,8 @@ export function GameScreen() {
         {panel === "menu" && (
           <>
             <Text style={ui.body}>
-              {params.room
-                ? "Your online table continues while you’re away."
-                : "Your solo table is saved. Take a breather and return whenever you like."}
+              Your solo table is saved. Take a breather and return whenever you
+              like.
             </Text>
             <Button title="Keep playing" onPress={() => setPanel(null)} />
             <Button
@@ -530,17 +474,15 @@ export function GameScreen() {
                 router.push("/rules");
               }}
             />
-            {!params.room && (
-              <Button
-                secondary
-                title="Restart match"
-                onPress={() => setPanel("restart")}
-              />
-            )}
+            <Button
+              secondary
+              title="Restart match"
+              onPress={() => setPanel("restart")}
+            />
             <Button
               secondary
               title="Return to the lounge"
-              onPress={() => router.replace(params.room ? "/rooms" : "/")}
+              onPress={() => router.replace("/")}
             />
           </>
         )}
@@ -627,14 +569,8 @@ export function GameScreen() {
           )}
           {state.status === "round_over" ? (
             <Button
-              disabled={busy || (!!params.room && room?.hostId !== uid)}
-              title={
-                params.room && room?.hostId !== uid
-                  ? "Waiting for the host…"
-                  : me.eliminated
-                    ? "Watch the next round →"
-                    : "Next round  →"
-              }
+              disabled={busy}
+              title={me.eliminated ? "Watch the next round →" : "Next round  →"}
               onPress={() => void act({ type: "next" })}
             />
           ) : (
@@ -642,25 +578,17 @@ export function GameScreen() {
               <Text style={[ui.body, { fontSize: 12 }]}>
                 {saveStatus || "Saving your result…"}
               </Text>
-              {(!params.room || room?.hostId === uid) && (
-                <Button
-                  disabled={
-                    !!params.room && ((room?.members.length ?? 0) < 2 || busy)
-                  }
-                  title={
-                    params.room && (room?.members.length ?? 0) < 2
-                      ? "Two players needed for a rematch"
-                      : "Deal a rematch  ↻"
-                  }
-                  onPress={() => void act({ type: "restart" })}
-                />
-              )}
+              <Button
+                disabled={busy}
+                title="Deal a rematch  ↻"
+                onPress={() => void act({ type: "restart" })}
+              />
             </>
           )}
           <Button
             secondary
             title="Back to the lounge"
-            onPress={() => router.replace(params.room ? "/rooms" : "/")}
+            onPress={() => router.replace("/")}
           />
         </Sheet>
       )}

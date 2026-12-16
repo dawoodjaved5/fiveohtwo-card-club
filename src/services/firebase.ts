@@ -53,7 +53,7 @@ let authPromise: Promise<string> | null = null;
 export async function getUserId(): Promise<string> {
   if (!firebaseApp)
     throw new Error(
-      "Set up Firebase to open online rooms. Solo play is available offline.",
+      "Firebase is not configured. Solo play and device history are available offline.",
     );
   const auth = persistentAuth(firebaseApp);
   await auth.authStateReady();
@@ -65,12 +65,6 @@ export async function getUserId(): Promise<string> {
         authPromise = null;
       });
   return authPromise;
-}
-export async function getRoomAccessToken(
-  forceRefresh = false,
-): Promise<string> {
-  await getUserId();
-  return persistentAuth(firebaseApp!).currentUser!.getIdToken(forceRefresh);
 }
 async function localHistory(): Promise<MatchRecord[]> {
   const raw = await AsyncStorage.getItem(KEY);

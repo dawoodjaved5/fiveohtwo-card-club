@@ -29,22 +29,15 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "node init && expo start --go",
+    "start": "expo start --go",
     "android": "expo start --go --android",
     "ios": "expo start --go --ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-engine.cjs",
-    "test:rooms": "node scripts/test-cloudflare-rooms.cjs",
-    "rooms:emulators": "npm --prefix functions run build && npx firebase-tools emulators:start --project demo-fiveohtwo --only auth,firestore,functions",
-    "web:rooms": "node scripts/start-local-rooms.cjs",
-    "start:lan": "node init && expo start --go --lan --clear",
-    "start:tunnel": "node init && expo start --go --tunnel --clear",
-    "test:rooms:firebase": "npm --prefix functions run build && npx firebase-tools emulators:exec --project demo-fiveohtwo --only auth,firestore,functions \"node scripts/test-rooms.cjs\"",
-    "rooms:server": "npm --prefix worker run dev",
-    "rooms:deploy": "npm --prefix worker run deploy",
-    "rooms:typecheck": "npm --prefix worker run typecheck"
+    "start:lan": "expo start --go --lan --clear",
+    "start:tunnel": "expo start --go --tunnel --clear"
   },
   "private": true,
   "engines": {

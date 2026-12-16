@@ -20,7 +20,6 @@ export function HomeScreen() {
   const [name, setName] = useState("");
   const [count, setCount] = useState(3);
   const [resume, setResume] = useState(false);
-  const [mode, setMode] = useState<"solo" | "friends">("solo");
   const [busy, setBusy] = useState(false);
   useFocusEffect(
     useCallback(() => {
@@ -108,30 +107,10 @@ export function HomeScreen() {
         <View>
           <Text style={[ui.title, { fontSize: 25 }]}>Your next hand</Text>
           <Text style={[ui.body, { fontSize: 13 }]}>
-            Solo practice or a table with friends.
+            A single-player game against computer opponents.
           </Text>
         </View>
         <Text style={{ fontSize: 26, color: C.accentGold }}>♔</Text>
-      </View>
-      <View style={s.tabs}>
-        {(["solo", "friends"] as const).map((m) => (
-          <Pressable
-            key={m}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: mode === m }}
-            onPress={() => setMode(m)}
-            style={[s.tab, mode === m && s.activeTab]}
-          >
-            <Text
-              style={{
-                color: mode === m ? C.textPrimary : C.textSecondary,
-                fontWeight: "700",
-              }}
-            >
-              {m === "solo" ? "✦  Solo table" : "♧  With friends"}
-            </Text>
-          </Pressable>
-        ))}
       </View>
       <View style={[ui.panel, { marginTop: 14 }]}>
         <Text style={ui.eyebrow}>YOUR TABLE NAME</Text>
@@ -145,64 +124,44 @@ export function HomeScreen() {
           style={s.input}
           returnKeyType="done"
         />
-        {mode === "solo" ? (
-          <>
-            <View style={ui.row}>
-              <Text style={[ui.body, { fontSize: 14 }]}>
-                Players at the table
-              </Text>
-              <Text style={{ color: C.accentGold, fontSize: 12 }}>
-                You + {count - 1} bots
-              </Text>
-            </View>
-            <View style={s.counts}>
-              {[2, 3, 4, 5, 6].map((n) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${n} players`}
-                  accessibilityState={{ selected: count === n }}
-                  key={n}
-                  onPress={() => setCount(n)}
-                  style={[s.count, count === n && s.countActive]}
+        <>
+          <View style={ui.row}>
+            <Text style={[ui.body, { fontSize: 14 }]}>Opponents</Text>
+            <Text style={{ color: C.accentGold, fontSize: 12 }}>
+              {count - 1} computer {count === 2 ? "opponent" : "opponents"}
+            </Text>
+          </View>
+          <View style={s.counts}>
+            {[2, 3, 4, 5, 6].map((n) => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${n - 1} computer opponents`}
+                accessibilityState={{ selected: count === n }}
+                key={n}
+                onPress={() => setCount(n)}
+                style={[s.count, count === n && s.countActive]}
+              >
+                <Text
+                  style={{
+                    color: count === n ? C.textDark : C.textSecondary,
+                    fontWeight: "800",
+                    fontSize: 18,
+                  }}
                 >
-                  <Text
-                    style={{
-                      color: count === n ? C.textDark : C.textSecondary,
-                      fontWeight: "800",
-                      fontSize: 18,
-                    }}
-                  >
-                    {n}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Button
-              title="Deal me in  →"
-              onPress={() => void start()}
-              disabled={busy}
-            />
-            <Text style={s.note}>
-              No connection needed. Your table saves automatically.
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={ui.body}>
-              Your friends. Your private table. Create a room or join with a
-              six-letter code.
-            </Text>
-            <Button
-              title="Enter the lounge  →"
-              onPress={() =>
-                router.push({
-                  pathname: "/rooms",
-                  params: { name: name.trim() || "You" },
-                })
-              }
-            />
-          </>
-        )}
+                  {n - 1}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Button
+            title="Deal me in  →"
+            onPress={() => void start()}
+            disabled={busy}
+          />
+          <Text style={s.note}>
+            No connection needed. Your table saves automatically.
+          </Text>
+        </>
       </View>
       {resume && (
         <View style={{ marginTop: 14 }}>

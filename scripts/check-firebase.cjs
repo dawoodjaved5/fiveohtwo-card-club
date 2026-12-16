@@ -13,7 +13,7 @@ const {
   getDoc,
   doc,
 } = require("firebase/firestore");
-const { getFunctions, httpsCallable } = require("firebase/functions");
+
 const c = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -45,9 +45,30 @@ async function run() {
   }
 
   if (process.argv.includes("--write")) {
-    const E = require("../functions/lib/src/game/gameEngine");
-    const R = require("../functions/lib/src/game/rules");
-    const B = require("../functions/lib/src/game/botAI");
+    const { execFileSync } = require("node:child_process");
+    const path = require("node:path");
+    const out = fs.mkdtempSync(
+      path.join(require("node:os").tmpdir(), "502-cloud-check-"),
+    );
+    execFileSync(process.execPath, [
+      require.resolve("typescript/bin/tsc"),
+      "src/game/gameEngine.ts",
+      "src/game/botAI.ts",
+      "--ignoreConfig",
+      "--outDir",
+      out,
+      "--module",
+      "commonjs",
+      "--target",
+      "ES2022",
+      "--skipLibCheck",
+      "--ignoreDeprecations",
+      "6.0",
+    ]);
+    const E = require(path.join(out, "game/gameEngine"));
+    const R = require(path.join(out, "game/rules"));
+    const B = require(path.join(out, "game/botAI"));
+    fs.rmSync(out, { recursive: true, force: true });
     let state = E.initNewMatch(2, "Verification bot 1");
     state.players = state.players.map((p, i) => ({
       ...p,
@@ -95,29 +116,7 @@ async function run() {
       "PASS: A completed bot match was written/read in an isolated verification account.",
     );
   }
-  if (process.env.EXPO_PUBLIC_ENABLE_ONLINE_ROOMS !== "true") {
-    console.log(
-      "ROOM CHECK: skipped; online rooms are disabled pending deployment.",
-    );
-    await auth.signOut();
-    return;
-  }
-  let code;
-  try {
-    const r = await httpsCallable(
-      getFunctions(app),
-      "createRoom",
-    )({ name: "Connection check" });
-    code = r.data.code;
-    console.log("PASS: Room creation");
-    await httpsCallable(getFunctions(app), "leaveRoom")({ code });
-    console.log("PASS: Room closure");
-  } catch (e) {
-    console.log("ROOM CHECK:", e.code, e.message);
-    process.exitCode = 1;
-  } finally {
-    await auth.signOut();
-  }
+  await auth.signOut();
 }
 run().catch((e) => {
   console.log("FAILED:", e.code, e.message);

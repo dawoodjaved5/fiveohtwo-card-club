@@ -1,21 +1,22 @@
-# Preview evidence
+# Submission media
 
-The screenshots show the actual React Native Web preview at **390 × 844**. The gameplay video is an edited sequence of actual browser screen captures during UI-driven play (idle gaps shortened), approximately **81 seconds**, with no audio. It includes legal moves, Jack declarations, special-card responses, round transitions and the completed match. No production Firebase success is depicted.
+## Current native iPhone screenshots
 
-These are supplemental UI/gameplay evidence. Record the **native iOS or Android app** on your own device for final submission, and test the same build before the viva.
+Captured from the actual iPhone running Expo Go through iPhone Mirroring on **16 December 2026**. These are not browser previews.
 
-- `screenshots/01-home-web-preview.jpg`: original home design.
-- `screenshots/02-table-web-preview.jpg`: active table.
-- `screenshots/03-ace-attack-web-preview.jpg`: five-card attack.
-- `screenshots/04-round-result-web-preview.jpg`: scored round result.
-- `screenshots/05-match-result-web-preview.jpg`: finished match, replay and honest device-save status.
-- `screenshots/06-history-web-preview.jpg`: actual result surviving reload.
-- `screenshots/07-six-player-web-preview.jpg`: all five opponents and full hand controls.
-- `screenshots/08-scoreboard-web-preview.jpg`: six-seat score panel.
-- `gameplay-web-preview.mp4`: edited gameplay capture.
+| File | Shows |
+| --- | --- |
+| [Home](iphone/01-home.png) | Original design and computer-opponent selection |
+| [Solo table](iphone/02-solo-table.png) | Native circular table, legal-card highlights and clear turn prompt |
+| [Jack suit picker](iphone/03-jack-suit.png) | Wild Jack declaration during real play |
+| [Round result](iphone/04-round-result.png) | Natural 7♥ bot finish, penalties and next-round starter |
 
-See `../SUBMISSION_CHECKLIST.md` for the final hand-in requirements and demo sequence.
+## Final gameplay recording
 
-## Updated circular-table design
+**Pending owner capture.** The owner chose to record the final iPhone video personally. Add the recording here before the submission deadline and link it from this file. Recommended length: **2–3 minutes**; the instructor did not specify a duration. A gameplay recording is still a required submission item.
 
-The newer captures and slowed motion demonstration are in `redesign/`. They supersede the earlier visual design shown by the numbered screenshots above. The original recording remains useful as a full-match rules/history demonstration; the redesign clip demonstrates the newer movement and seating. See `redesign/README.md` for exact scope and local-only room labeling.
+## Earlier browser evidence
+
+`gameplay-web-preview.mp4` and `screenshots/` contain earlier actual React Native Web gameplay captures, including a completed match and device history. The video is an edited sequence (idle gaps shortened), approximately 81 seconds, with no audio. These are supplemental and show an earlier interface; they do not replace the final iPhone recording or demonstrate current Firebase sync.
+
+`mobile-polish/` and `redesign/` contain earlier browser layout previews. Current iPhone screenshots above are the primary visual evidence.
