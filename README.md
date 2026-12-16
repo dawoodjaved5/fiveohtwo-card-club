@@ -1,6 +1,6 @@
 # fiveohtwo · Card Club
 
-A **single-player 502 card game** built with React Native and Expo, based on the [instructor’s reference game](https://502-game.vercel.app/). One human plays against 1–5 computer opponents, with our own interface, animated cards, scoring, replay and Firebase score history.
+A **single-player 502 card game** built with React Native and Expo, based on the [502 web game](https://502-game.vercel.app/). One human plays against 1–5 computer opponents, with our own interface, animated cards, scoring, replay and Firebase score history.
 
 ## Group members
 
