@@ -28,8 +28,8 @@ Completed matches appear in History and sync to Firestore when connected. Offlin
 
 ## Submission files
 
-- [Screenshots](submission/screenshots/): actual iPhone captures of home, gameplay, Jack suit selection and a round result.
-- Gameplay video: pending capture and upload by the group. Save it as `submission/gameplay.mp4`.
+- [Screenshots](screenshots/): actual iPhone captures of home, gameplay, Jack suit selection and a round result.
+- [Gameplay video](screenrecording.MP4): iPhone screen recording (1 minute 17 seconds).
 
 ## Checks
 
